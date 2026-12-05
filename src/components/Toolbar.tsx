@@ -254,11 +254,11 @@ export function Toolbar() {
           </div>
         </div>
         <div className="flex items-center space-x-4">
-          <div className="flex bg-[#222] rounded p-1 space-x-1">
+          <div className="flex bg-[#222] rounded p-1 space-x-1 text-[#DDD]">
             <button
               onClick={undo}
               disabled={past.length === 0}
-              className="p-1.5 text-xs hover:bg-[#333] rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+              className="p-1.5 text-xs hover:bg-[#333] hover:text-white rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
               title="Undo"
             >
               <Undo2 size={16} />
@@ -266,7 +266,7 @@ export function Toolbar() {
             <button
               onClick={redo}
               disabled={future.length === 0}
-              className="p-1.5 text-xs hover:bg-[#333] rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+              className="p-1.5 text-xs hover:bg-[#333] hover:text-white rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
               title="Redo"
             >
               <Redo2 size={16} />
@@ -335,7 +335,7 @@ export function Toolbar() {
                 <>
                   <div className="px-6 pb-2 pt-2">
                     <div className="text-[12px] text-white font-black tracking-widest uppercase flex items-center">
-                      <span className="text-white">SMOSTORY</span>&nbsp;Tales
+                      <span className="text-white">SMOSTORY</span>&nbsp;STORYBOARDER
                     </div>
                   </div>
                   <div className="flex flex-col py-2">

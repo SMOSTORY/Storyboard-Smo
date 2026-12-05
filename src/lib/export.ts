@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { toJpeg } from 'html-to-image';
+import html2canvas from 'html2canvas-pro';
 import { format } from 'date-fns';
 
 export const exportPdf = async (
@@ -24,8 +24,8 @@ export const exportPdf = async (
     if (lightMode) {
       elements.forEach(el => el.classList.add('light-export'));
     }
-    await new Promise(resolve => setTimeout(resolve, 50));
 
+    await new Promise(resolve => setTimeout(resolve, 50));
     const originalScrollY = window.scrollY;
     
     for (let i = 0; i < elements.length; i++) {
@@ -40,31 +40,23 @@ export const exportPdf = async (
       // Wait for the browser to render
       await new Promise(resolve => setTimeout(resolve, 50));
       
-      const options = {
-        quality: 0.95,
-        pixelRatio: 1.5,
+      const canvas = await html2canvas(el, {
+        scale: 1.5,
+        useCORS: true,
         backgroundColor: lightMode ? '#ffffff' : '#252525',
-        skipFonts: true,
-        imagePlaceholder: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-        fetchRequestInit: {
-          cache: 'no-cache' as RequestCache,
-        },
-        filter: (node: any) => {
-          if (node?.classList?.contains('hide-in-export')) {
-            return false;
+        logging: false,
+        ignoreElements: (node) => {
+          if (node.classList?.contains('hide-in-export')) {
+            return true;
           }
-          if (node?.tagName === 'INPUT' && node?.type === 'file') {
-            return false;
+          if (node.tagName === 'INPUT' && (node as HTMLInputElement).type === 'file') {
+            return true;
           }
-          return true;
+          return false;
         }
-      };
-      
-      const imgData = await toJpeg(el, options).catch(async (e) => {
-          console.warn("First toJpeg try failed, retrying...", e);
-          await new Promise(r => setTimeout(r, 100));
-          return await toJpeg(el, options);
       });
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
       
       if (i > 0) {
         pdf.addPage();
@@ -94,15 +86,14 @@ export const exportPdf = async (
     console.error('PDF Export failed:', error);
     
     let msg = String(error);
-    if (error && typeof error === 'object' && error.target) {
-      if (error.target.tagName) {
-        msg = "Element failed to load: " + error.target.tagName;
-        if (error.target.src) msg += " src=" + error.target.src;
-        if (error.target.href) msg += " href=" + error.target.href;
+    if (error && typeof error === 'object' && (error as any).target) {
+      if ((error as any).target.tagName) {
+        msg = "Element failed to load: " + (error as any).target.tagName;
+        if ((error as any).target.src) msg += " src=" + (error as any).target.src;
+        if ((error as any).target.href) msg += " href=" + (error as any).target.href;
       }
     }
     alert(`Export failed: ${error instanceof Error ? error.message : msg}`);
-  
   }
 };
 
@@ -125,7 +116,6 @@ export const exportBookPdf = async (
 
     elements.forEach(el => el.classList.add('is-exporting'));
     await new Promise(resolve => setTimeout(resolve, 50));
-
     const originalScrollY = window.scrollY;
     
     for (let i = 0; i < elements.length; i++) {
@@ -137,41 +127,30 @@ export const exportBookPdf = async (
       el.scrollIntoView({ behavior: 'instant', block: 'start' });
       await new Promise(resolve => setTimeout(resolve, 50));
       
-      const options = {
-        quality: 0.95,
-        pixelRatio: 1.5,
+      const canvas = await html2canvas(el, {
+        scale: 1.5,
+        useCORS: true,
         backgroundColor: '#fdfdfd',
-        skipFonts: true,
-        imagePlaceholder: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-        fetchRequestInit: {
-          cache: 'no-cache' as RequestCache,
-        },
-        filter: (node: any) => {
-          if (node?.classList?.contains('hide-in-export')) {
-            return false;
+        logging: false,
+        ignoreElements: (node) => {
+          if (node.classList?.contains('hide-in-export')) {
+            return true;
           }
-          if (node?.tagName === 'INPUT' && node?.type === 'file') {
-            return false;
+          if (node.tagName === 'INPUT' && (node as HTMLInputElement).type === 'file') {
+            return true;
           }
-          return true;
+          return false;
         }
-      };
-      
-      const imgData = await toJpeg(el, options).catch(async (e) => {
-          console.warn("First toJpeg try failed, retrying...", e);
-          await new Promise(r => setTimeout(r, 100));
-          return await toJpeg(el, options);
       });
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
       
       if (i > 0) {
         pdf.addPage();
       }
       
       const pdfWidth = 297;
-      const pdfHeight = 105; // 594 / 210 ratio is roughly 2.8, so height is width / 2.8. Wait. 
-      // 594 / 210 = 2.828.
-      // A4 is 297 x 210
-      // So height should be 297 / 2.828 = 105mm!
+      const pdfHeight = 105; 
       
       // Let's position it vertically centered.
       const yOffset = (210 - 105) / 2;

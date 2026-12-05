@@ -188,7 +188,7 @@ function TextPanel({ shot, settings, isLeftPage }: { shot: any, settings: any, i
         type="text"
         value={shot.sceneNumber || ''}
         onChange={(e) => updateShot(shot.id, { sceneNumber: e.target.value })}
-        onBlur={() => saveHistory()}
+        onFocus={() => saveHistory()}
         placeholder="Scene Title"
         className={`leading-none text-black font-bold bg-transparent border-none focus:outline-none w-full ${!shot.sceneNumber ? 'hidden group-hover:block focus:block placeholder:text-black/20' : ''}`}
         style={{

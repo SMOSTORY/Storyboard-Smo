@@ -81,7 +81,7 @@ const defaultState: StoryboardState = {
   globalTextColor: '#BBBBBB',
   globalFontSize: '11px',
   shots: Array.from({ length: 8 }).map(createEmptyShot),
-  currentView: 'book',
+  currentView: 'storyboard',
   bookSettings: {
     headlineFont: 'Uncial Antiqua',
     bodyFont: 'Caudex',
@@ -124,10 +124,18 @@ export const useStore = create<Store>()(
 
       saveHistory: () => {
         const current = extractState(get());
-        set((state) => ({
-          past: [...state.past.slice(-49), current], // Keep 50 states
-          future: [],
-        }));
+        set((state) => {
+          if (state.past.length > 0) {
+            const lastPast = state.past[state.past.length - 1];
+            if (JSON.stringify(lastPast) === JSON.stringify(current)) {
+              return {};
+            }
+          }
+          return {
+            past: [...state.past.slice(-49), current],
+            future: [],
+          };
+        });
       },
 
       setProjectName: (projectName) => set({ projectName }),
@@ -242,8 +250,11 @@ export const useStore = create<Store>()(
     {
       name: 'storyboard-storage',
       storage: createJSONStorage(() => storage),
-      // Don't persist undo/redo stacks
-      partialize: (state) => extractState(state),
+      // Don't persist undo/redo stacks or currentView (always start on Storyboard page)
+      partialize: (state) => {
+        const { currentView, ...rest } = extractState(state);
+        return rest;
+      },
     }
   )
 );

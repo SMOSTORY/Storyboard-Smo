@@ -11,9 +11,12 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        workbox: {
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        },
         manifest: {
-          name: 'Storyboard Creator',
-          short_name: 'Storyboarder',
+          name: 'SMOSTORY STORYBOARDER',
+          short_name: 'STORYBOARDER',
           theme_color: '#ffffff',
           icons: []
         }

@@ -46,7 +46,7 @@ export function RichTextEditor({ value, onChange, className }: RichTextEditorPro
     }
   };
 
-  const handleBlur = () => {
+  const handleFocus = () => {
     saveHistory();
   };
 
@@ -139,7 +139,7 @@ export function RichTextEditor({ value, onChange, className }: RichTextEditorPro
           ref={editorRef}
           contentEditable
           onInput={handleInput}
-          onBlur={handleBlur}
+          onFocus={handleFocus}
           onKeyDown={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
           className="flex-1 px-1.5 py-1.5 focus:outline-none min-h-[40px] overflow-y-auto border border-transparent hover:border-[#333] focus:border-[#444] rounded transition-colors relative z-10"

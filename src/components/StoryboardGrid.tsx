@@ -106,7 +106,7 @@ export function StoryboardGrid() {
                     type="text" 
                     value={projectName}
                     onChange={(e) => setProjectName(e.target.value)}
-                    onBlur={() => saveHistory()}
+                    onFocus={() => saveHistory()}
                     onKeyDown={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     placeholder="Project Name"
@@ -118,7 +118,7 @@ export function StoryboardGrid() {
                     type="text" 
                     value={headerCenter}
                     onChange={(e) => setHeaderCenter(e.target.value)}
-                    onBlur={() => saveHistory()}
+                    onFocus={() => saveHistory()}
                     onKeyDown={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     placeholder="Header Center"
@@ -130,7 +130,7 @@ export function StoryboardGrid() {
                     type="text" 
                     value={headerRight}
                     onChange={(e) => setHeaderRight(e.target.value)}
-                    onBlur={() => saveHistory()}
+                    onFocus={() => saveHistory()}
                     onKeyDown={(e) => e.stopPropagation()}
                     onPointerDown={(e) => e.stopPropagation()}
                     placeholder="Header Right"
@@ -175,7 +175,7 @@ export function StoryboardGrid() {
                     type="text" 
                     value={footerLeft}
                     onChange={(e) => setFooterLeft(e.target.value)}
-                    onBlur={() => saveHistory()}
+                    onFocus={() => saveHistory()}
                     placeholder="Footer Left"
                     className="bg-transparent border-none text-[9px] font-semibold text-white focus:outline-none outline-none placeholder-transparent group-hover:placeholder-[#666] focus:placeholder-[#666] w-full"
                   />
@@ -185,7 +185,7 @@ export function StoryboardGrid() {
                     type="text" 
                     value={footerCenter}
                     onChange={(e) => setFooterCenter(e.target.value)}
-                    onBlur={() => saveHistory()}
+                    onFocus={() => saveHistory()}
                     placeholder="Footer Center"
                     className="bg-transparent border-none text-[9px] text-center font-semibold text-white focus:outline-none outline-none placeholder-transparent group-hover:placeholder-[#666] focus:placeholder-[#666] w-full max-w-[150px]"
                   />

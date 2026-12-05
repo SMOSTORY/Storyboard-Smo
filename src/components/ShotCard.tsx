@@ -165,7 +165,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
               placeholder="SCENE LABEL"
               value={shot.sceneNumber}
               onChange={(e) => updateShot(shot.id, { sceneNumber: e.target.value })}
-              onBlur={() => saveHistory()}
+              onFocus={() => saveHistory()}
               onKeyDown={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
               className={cn(
@@ -278,7 +278,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
                 placeholder="e.g. 50mm"
                 value={shot.metadata.focalLength}
                 onChange={(e) => updateShot(shot.id, { metadata: { ...shot.metadata, focalLength: e.target.value } })}
-                onBlur={() => saveHistory()}
+                onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="bg-[#111] border border-[#333] rounded px-2 py-1.5 text-[#E0E0E0] outline-none w-full text-[11px] focus:border-[#555] placeholder:text-[#444]"
@@ -291,7 +291,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
                 placeholder="e.g. Pan, Tilt, Dolly"
                 value={shot.metadata.cameraMovement}
                 onChange={(e) => updateShot(shot.id, { metadata: { ...shot.metadata, cameraMovement: e.target.value } })}
-                onBlur={() => saveHistory()}
+                onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="bg-[#111] border border-[#333] rounded px-2 py-1.5 text-[#E0E0E0] outline-none w-full text-[11px] focus:border-[#555] placeholder:text-[#444]"
@@ -304,7 +304,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
                 placeholder="Actor lines, SFX..."
                 value={shot.metadata.dialogue}
                 onChange={(e) => updateShot(shot.id, { metadata: { ...shot.metadata, dialogue: e.target.value } })}
-                onBlur={() => saveHistory()}
+                onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="bg-[#111] border border-[#333] rounded px-2 py-1.5 text-[#E0E0E0] outline-none w-full text-[11px] focus:border-[#555] resize-none placeholder:text-[#444]"
