@@ -69,9 +69,11 @@ export const createEmptyShot = (): Shot => ({
   },
 });
 
+export const APP_VERSION = '26.12.05';
+
 const defaultState: StoryboardState = {
   projectName: 'Project Name',
-  projectVersion: '26.06.01',
+  projectVersion: APP_VERSION,
   zoomLevel: 100,
   headerCenter: '',
   headerRight: '',
@@ -209,7 +211,7 @@ export const useStore = create<Store>()(
 
       importState: (newState) => {
         get().saveHistory();
-        set({ ...newState });
+        set({ ...newState, projectVersion: APP_VERSION });
       },
 
       clearState: () => {
@@ -250,9 +252,9 @@ export const useStore = create<Store>()(
     {
       name: 'storyboard-storage',
       storage: createJSONStorage(() => storage),
-      // Don't persist undo/redo stacks or currentView (always start on Storyboard page)
+      // Don't persist undo/redo stacks, currentView (always start on Storyboard page), or projectVersion
       partialize: (state) => {
-        const { currentView, ...rest } = extractState(state);
+        const { currentView, projectVersion, ...rest } = extractState(state);
         return rest;
       },
     }

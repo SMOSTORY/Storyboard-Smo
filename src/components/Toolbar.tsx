@@ -154,7 +154,7 @@ export function Toolbar() {
 
   return (
     <>
-      <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-bg-sidebar z-50 shrink-0">
+      <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-bg-sidebar relative z-[90] shrink-0">
         <div className="flex items-center gap-4 sm:gap-6">
           <div className="relative" ref={fileMenuRef}>
             <button 
@@ -285,7 +285,7 @@ export function Toolbar() {
               <Menu size={20} />
             </button>
             {showOnboardingTooltip && (
-              <div className="absolute top-[calc(100%+14px)] right-0 w-[280px] bg-tooltip-bg rounded-lg shadow-2xl p-5 z-[60] animate-in fade-in zoom-in-95 duration-200">
+              <div className="absolute top-[calc(100%+14px)] right-0 w-[280px] bg-tooltip-bg rounded-lg shadow-2xl p-5 z-[95] animate-in fade-in zoom-in-95 duration-200">
                 <div className="absolute -top-[7px] right-[10px] w-3.5 h-3.5 bg-tooltip-bg rotate-45"></div>
                 <h3 className="text-tooltip-text font-bold mb-3 relative z-10 text-[15px]">Switch views here</h3>
                 <p className="text-tooltip-text/80 text-[13px] leading-relaxed mb-5 relative z-10 font-medium">
