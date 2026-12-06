@@ -335,7 +335,7 @@ export function Toolbar() {
                 <>
                   <div className="px-6 pb-2 pt-2">
                     <div className="text-[12px] text-slate-900 dark:text-white font-black tracking-widest uppercase flex items-center">
-                      <span className="text-slate-900 dark:text-white">SMOSTORY</span>&nbsp;STORYBOARDER
+                      <span className="text-slate-900 dark:text-white">SMOSTORY</span>&nbsp;Storyboarder
                     </div>
                   </div>
                   <div className="flex flex-col py-2">

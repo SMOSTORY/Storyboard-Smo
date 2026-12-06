@@ -18,8 +18,8 @@ export default defineConfig(() => {
         },
         manifest: {
           id: '/',
-          name: 'SMOSTORY STORYBOARDER',
-          short_name: 'STORYBOARDER',
+          name: 'SMOSTORY Storyboarder',
+          short_name: 'Storyboarder',
           description: 'An offline-first storyboard creator supporting PDF export, rich text editing, and local persistence.',
           theme_color: '#0A0A0A',
           background_color: '#010832',
