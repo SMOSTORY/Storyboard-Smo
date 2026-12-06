@@ -159,21 +159,21 @@ export function Toolbar() {
           <div className="relative" ref={fileMenuRef}>
             <button 
               onClick={() => setIsFileMenuOpen(!isFileMenuOpen)}
-              className={`flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-sm border ${isFileMenuOpen ? 'bg-[#222] text-white border-[#444]' : 'bg-[#181818] text-[#E0E0E0] hover:bg-[#222] hover:text-white border-[#333]'}`}
+              className={`flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-xs border ${isFileMenuOpen ? 'bg-slate-200 text-slate-950 border-slate-300 dark:bg-[#222] dark:text-white dark:border-[#444]' : 'bg-slate-100 text-slate-800 hover:bg-slate-200/80 hover:text-slate-950 border-slate-200 dark:bg-[#181818] dark:text-[#E0E0E0] dark:hover:bg-[#222] dark:hover:text-white dark:border-[#333]'}`}
             >
               <File size={16} />
               <span>File</span>
             </button>
             {isFileMenuOpen && (
-              <div className="absolute top-full left-0 mt-2 w-64 bg-[#181818] border border-[#333] rounded-md shadow-2xl py-2 z-[110]">
+              <div className="absolute top-full left-0 mt-2 w-64 bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-md shadow-xl dark:shadow-2xl py-2 z-[110]">
                 <button
                   onClick={() => {
                     setIsFileMenuOpen(false);
                     setIsClearModalOpen(true);
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-[#E0E0E0] hover:bg-[#222] hover:text-white flex items-center gap-3"
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
                 >
-                  <Plus size={18} className="text-[#AAA]" />
+                  <Plus size={18} className="text-slate-500 dark:text-[#AAA]" />
                   <span>New</span>
                 </button>
                 <button
@@ -181,9 +181,9 @@ export function Toolbar() {
                     setIsFileMenuOpen(false);
                     fileInputRef.current?.click();
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-[#E0E0E0] hover:bg-[#222] hover:text-white flex items-center gap-3"
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
                 >
-                  <Upload size={18} className="text-[#AAA]" />
+                  <Upload size={18} className="text-slate-500 dark:text-[#AAA]" />
                   <span>Import</span>
                 </button>
                 <button
@@ -191,23 +191,23 @@ export function Toolbar() {
                     setIsFileMenuOpen(false);
                     handleExportJson();
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-[#E0E0E0] hover:bg-[#222] hover:text-white flex justify-between items-center"
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
                 >
                   <div className="flex items-center gap-3">
-                    <Download size={18} className="text-[#AAA]" />
+                    <Download size={18} className="text-slate-500 dark:text-[#AAA]" />
                     <span>Save & Download</span>
                   </div>
-                  <span className="text-[#666] text-xs">⌘S</span>
+                  <span className="text-slate-400 dark:text-[#666] text-xs">⌘S</span>
                 </button>
-                <div className="h-[1px] bg-[#333] my-2 mx-2" />
+                <div className="h-[1px] bg-slate-200 dark:bg-[#333] my-2 mx-2" />
                 <button
                   onClick={() => {
                     setIsFileMenuOpen(false);
                     setIsExportModalOpen(true);
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-[#E0E0E0] hover:bg-[#222] hover:text-white flex items-center gap-3"
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
                 >
-                  <FileDown size={18} className="text-[#AAA]" />
+                  <FileDown size={18} className="text-slate-500 dark:text-[#AAA]" />
                   <span>Export Storyboard as PDF</span>
                 </button>
                 <button
@@ -219,9 +219,9 @@ export function Toolbar() {
                     });
                     setExportProgress(null);
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-[#E0E0E0] hover:bg-[#222] hover:text-white flex items-center gap-3"
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
                 >
-                  <FileDown size={18} className="text-[#AAA]" />
+                  <FileDown size={18} className="text-slate-500 dark:text-[#AAA]" />
                   <span>Export Book as PDF</span>
                 </button>
               </div>
@@ -232,7 +232,7 @@ export function Toolbar() {
             {state.currentView === 'storyboard' && (
               <button
                 onClick={handlePreviewClick}
-                className="flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-sm border bg-[#181818] text-[#E0E0E0] hover:bg-[#222] hover:text-white border-[#333]"
+                className="flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-xs border bg-slate-100 text-slate-800 hover:bg-slate-200/80 hover:text-slate-950 border-slate-200 dark:bg-[#181818] dark:text-[#E0E0E0] dark:hover:bg-[#222] dark:hover:text-white dark:border-[#333]"
                 title="Preview"
               >
                 <Play size={16} />
@@ -244,7 +244,7 @@ export function Toolbar() {
                 onClick={() => {
                   setIsPreviewBookOpen(true);
                 }}
-                className="flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-sm border bg-[#181818] text-[#E0E0E0] hover:bg-[#222] hover:text-white border-[#333]"
+                className="flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-xs border bg-slate-100 text-slate-800 hover:bg-slate-200/80 hover:text-slate-950 border-slate-200 dark:bg-[#181818] dark:text-[#E0E0E0] dark:hover:bg-[#222] dark:hover:text-white dark:border-[#333]"
                 title="Preview"
               >
                 <BookOpen size={16} />
@@ -254,11 +254,11 @@ export function Toolbar() {
           </div>
         </div>
         <div className="flex items-center space-x-4">
-          <div className="flex bg-[#222] rounded p-1 space-x-1 text-[#DDD]">
+          <div className="flex bg-slate-100 dark:bg-[#222] border border-slate-200/80 dark:border-transparent rounded p-1 space-x-1 text-slate-700 dark:text-[#DDD]">
             <button
               onClick={undo}
               disabled={past.length === 0}
-              className="p-1.5 text-xs hover:bg-[#333] hover:text-white rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+              className="p-1.5 text-xs hover:bg-white dark:hover:bg-[#333] hover:text-slate-950 dark:hover:text-white rounded disabled:opacity-35 dark:disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
               title="Undo"
             >
               <Undo2 size={16} />
@@ -266,7 +266,7 @@ export function Toolbar() {
             <button
               onClick={redo}
               disabled={future.length === 0}
-              className="p-1.5 text-xs hover:bg-[#333] hover:text-white rounded disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+              className="p-1.5 text-xs hover:bg-white dark:hover:bg-[#333] hover:text-slate-950 dark:hover:text-white rounded disabled:opacity-35 dark:disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
               title="Redo"
             >
               <Redo2 size={16} />
@@ -280,13 +280,13 @@ export function Toolbar() {
                 setSidebarView('main');
                 setIsMobileMenuOpen(true);
               }}
-              className="p-2 text-[#E0E0E0] hover:bg-[#222] hover:text-white rounded transition-colors"
+              className="p-2 text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white rounded transition-colors"
             >
               <Menu size={20} />
             </button>
             {showOnboardingTooltip && (
-              <div className="absolute top-[calc(100%+14px)] right-0 w-[280px] bg-tooltip-bg rounded-lg shadow-2xl p-5 z-[95] animate-in fade-in zoom-in-95 duration-200">
-                <div className="absolute -top-[7px] right-[10px] w-3.5 h-3.5 bg-tooltip-bg rotate-45"></div>
+              <div className="absolute top-[calc(100%+14px)] right-0 w-[280px] bg-tooltip-bg rounded-lg shadow-2xl ring-1 ring-black/10 dark:ring-0 p-5 z-[95] animate-in fade-in zoom-in-95 duration-200">
+                <div className="absolute -top-[7px] right-[10px] w-3.5 h-3.5 bg-tooltip-bg rotate-45 border-l border-t border-black/10 dark:border-transparent"></div>
                 <h3 className="text-tooltip-text font-bold mb-3 relative z-10 text-[15px]">Switch views here</h3>
                 <p className="text-tooltip-text/80 text-[13px] leading-relaxed mb-5 relative z-10 font-medium">
                   Switch the Layouts, adjust text styles in settings, or check out the shortcuts
@@ -319,7 +319,7 @@ export function Toolbar() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[100] flex justify-end"
+            className="fixed inset-0 z-[100] flex justify-end bg-black/15 dark:bg-black/40"
             onClick={() => setIsMobileMenuOpen(false)}
           >
             <motion.div 
@@ -327,15 +327,15 @@ export function Toolbar() {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="w-[280px] bg-bg-sidebar h-full shadow-[-10px_0_30px_rgba(0,0,0,0.5)] border-l border-border text-text-secondary flex flex-col pt-6"
+              className="w-[280px] bg-bg-sidebar h-full shadow-[-10px_0_30px_rgba(15,23,42,0.12)] dark:shadow-[-10px_0_30px_rgba(0,0,0,0.5)] border-l border-border text-text-secondary flex flex-col pt-6"
               onClick={(e) => e.stopPropagation()}
               style={{ fontFamily: "'Pliant', sans-serif" }}
             >
               {sidebarView === 'main' && (
                 <>
                   <div className="px-6 pb-2 pt-2">
-                    <div className="text-[12px] text-white font-black tracking-widest uppercase flex items-center">
-                      <span className="text-white">SMOSTORY</span>&nbsp;STORYBOARDER
+                    <div className="text-[12px] text-slate-900 dark:text-white font-black tracking-widest uppercase flex items-center">
+                      <span className="text-slate-900 dark:text-white">SMOSTORY</span>&nbsp;STORYBOARDER
                     </div>
                   </div>
                   <div className="flex flex-col py-2">
@@ -344,7 +344,7 @@ export function Toolbar() {
                         setIsMobileMenuOpen(false);
                         state.setCurrentView('storyboard');
                       }}
-                      className={`flex items-center gap-4 px-6 py-4 hover:bg-[#1A1D24] hover:text-white text-[15px] transition-colors w-full text-left ${state.currentView === 'storyboard' ? 'text-white bg-[#1A1D24]' : ''}`}
+                      className={`flex items-center gap-4 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left ${state.currentView === 'storyboard' ? 'text-slate-950 bg-slate-100 font-semibold dark:font-normal dark:text-white dark:bg-[#1A1D24]' : ''}`}
                     >
                       <LayoutTemplate size={20} className="stroke-[1.5]" />
                       <span>Storyboard</span>
@@ -354,45 +354,45 @@ export function Toolbar() {
                         setIsMobileMenuOpen(false);
                         state.setCurrentView('book');
                       }}
-                      className={`flex items-center gap-4 px-6 py-4 hover:bg-[#1A1D24] hover:text-white text-[15px] transition-colors w-full text-left ${state.currentView === 'book' ? 'text-white bg-[#1A1D24]' : ''}`}
+                      className={`flex items-center gap-4 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left ${state.currentView === 'book' ? 'text-slate-950 bg-slate-100 font-semibold dark:font-normal dark:text-white dark:bg-[#1A1D24]' : ''}`}
                     >
                       <BookOpen size={20} className="stroke-[1.5]" />
                       <span>Book edit</span>
                     </button>
                     <button
                       onClick={() => setSidebarView('settings')}
-                      className="flex items-center gap-4 px-6 py-4 hover:bg-[#1A1D24] hover:text-white text-[15px] transition-colors w-full text-left"
+                      className="flex items-center gap-4 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left"
                     >
                       <Settings size={20} className="stroke-[1.5]" />
                       <span>Settings</span>
                     </button>
                     <button
                       onClick={() => setSidebarView('app-info')}
-                      className="flex items-center gap-4 px-6 py-4 hover:bg-[#1A1D24] hover:text-white text-[15px] transition-colors w-full text-left"
+                      className="flex items-center gap-4 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left"
                     >
                       <Info size={20} className="stroke-[1.5]" />
                       <span>App Info</span>
                     </button>
                   </div>
-                  <div className="mt-auto flex flex-col py-2 border-t border-[#1F2228]">
-                    <div className="px-6 py-4 border-b border-[#1F2228]">
-                      <span className="text-[11px] font-semibold tracking-wider uppercase mb-3 block text-[#666]">Theme</span>
-                      <div className="flex bg-[#1A1D24] p-1 rounded-md">
+                  <div className="mt-auto flex flex-col py-2 border-t border-slate-200 dark:border-[#1F2228]">
+                    <div className="px-6 py-4 border-b border-slate-200 dark:border-[#1F2228]">
+                      <span className="text-[11px] font-semibold tracking-wider uppercase mb-3 block text-slate-400 dark:text-[#666]">Theme</span>
+                      <div className="flex bg-slate-100 dark:bg-[#1A1D24] border border-slate-200/70 dark:border-transparent p-1 rounded-md">
                         <button
                           onClick={() => state.setTheme('light')}
-                          className={`flex-1 flex justify-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'light' ? 'bg-[#333] text-white shadow-sm' : 'text-[#888] hover:text-[#CCC]'}`}
+                          className={`flex-1 flex justify-center items-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'light' ? 'bg-white text-slate-950 shadow-sm dark:bg-[#333] dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-[#888] dark:hover:text-[#CCC]'}`}
                         >
                           <Sun size={14} className="mr-1.5 inline-block" /> Light
                         </button>
                         <button
                           onClick={() => state.setTheme('dark')}
-                          className={`flex-1 flex justify-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'dark' ? 'bg-[#333] text-white shadow-sm' : 'text-[#888] hover:text-[#CCC]'}`}
+                          className={`flex-1 flex justify-center items-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'dark' ? 'bg-white text-slate-950 shadow-sm dark:bg-[#333] dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-[#888] dark:hover:text-[#CCC]'}`}
                         >
                           <Moon size={14} className="mr-1.5 inline-block" /> Dark
                         </button>
                         <button
                           onClick={() => state.setTheme('system')}
-                          className={`flex-1 flex justify-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'system' ? 'bg-[#333] text-white shadow-sm' : 'text-[#888] hover:text-[#CCC]'}`}
+                          className={`flex-1 flex justify-center items-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'system' ? 'bg-white text-slate-950 shadow-sm dark:bg-[#333] dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-[#888] dark:hover:text-[#CCC]'}`}
                         >
                           Auto
                         </button>
@@ -400,7 +400,7 @@ export function Toolbar() {
                     </div>
                     <button
                       onClick={() => setIsShortcutModalOpen(true)}
-                      className="flex items-center gap-3 px-6 py-4 hover:bg-[#1A1D24] hover:text-white transition-colors w-full text-left"
+                      className="flex items-center gap-3 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white transition-colors w-full text-left"
                     >
                       <Keyboard size={18} className="stroke-[1.5]" />
                       <span className="text-[11px] font-semibold tracking-wider uppercase">Keyboard Shortcuts</span>
@@ -411,32 +411,32 @@ export function Toolbar() {
 
               {sidebarView === 'settings' && (
                 <>
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-[#1F2228]">
-                    <button onClick={() => setSidebarView('main')} className="p-1 hover:bg-[#1A1D24] rounded-md transition-colors text-white">
+                  <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 dark:border-[#1F2228]">
+                    <button onClick={() => setSidebarView('main')} className="p-1 hover:bg-slate-100 dark:hover:bg-[#1A1D24] rounded-md transition-colors text-slate-700 dark:text-white">
                       <ArrowLeft size={20} />
                     </button>
-                    <h2 className="text-[17px] font-semibold text-white tracking-wide">Settings</h2>
+                    <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white tracking-wide">Settings</h2>
                   </div>
                   <div className="flex flex-col py-2">
                     <button
                       onClick={() => setSidebarView('storyboard-settings')}
-                      className="flex items-center justify-between px-6 py-4 hover:bg-[#1A1D24] hover:text-white text-[15px] transition-colors w-full text-left"
+                      className="flex items-center justify-between px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left"
                     >
                       <div className="flex items-center gap-4">
                         <LayoutTemplate size={20} className="stroke-[1.5]" />
                         <span>Storyboard Settings</span>
                       </div>
-                      <ChevronRight size={20} className="text-[#666]" />
+                      <ChevronRight size={20} className="text-slate-400 dark:text-[#666]" />
                     </button>
                     <button
                       onClick={() => setSidebarView('book-settings')}
-                      className="flex items-center justify-between px-6 py-4 hover:bg-[#1A1D24] hover:text-white text-[15px] transition-colors w-full text-left"
+                      className="flex items-center justify-between px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left"
                     >
                       <div className="flex items-center gap-4">
                         <BookOpen size={20} className="stroke-[1.5]" />
                         <span>Book Settings</span>
                       </div>
-                      <ChevronRight size={20} className="text-[#666]" />
+                      <ChevronRight size={20} className="text-slate-400 dark:text-[#666]" />
                     </button>
                   </div>
                 </>
@@ -444,11 +444,11 @@ export function Toolbar() {
 
               {sidebarView === 'app-info' && (
                 <>
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-[#1F2228]">
-                    <button onClick={() => setSidebarView('main')} className="p-1 hover:bg-[#1A1D24] rounded-md transition-colors text-white">
+                  <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 dark:border-[#1F2228]">
+                    <button onClick={() => setSidebarView('main')} className="p-1 hover:bg-slate-100 dark:hover:bg-[#1A1D24] rounded-md transition-colors text-slate-700 dark:text-white">
                       <ArrowLeft size={20} />
                     </button>
-                    <h2 className="text-[17px] font-semibold text-white tracking-wide">App Info</h2>
+                    <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white tracking-wide">App Info</h2>
                   </div>
                   <div className="p-6 flex flex-col gap-4">
                     
@@ -457,15 +457,15 @@ export function Toolbar() {
                         href="https://github.com/SMOSTORY/Storyboard-Smo" 
                         target="_blank" 
                         rel="noopener noreferrer"
-                        className="text-sm text-blue-400 hover:text-blue-300 transition-colors break-all"
+                        className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors break-all"
                       >
                         https://github.com/SMOSTORY/Storyboard-Smo
                       </a>
                     </div>
 
-                    <div className="mt-4 pt-4 border-t border-[#1F2228] flex items-center justify-between">
-                      <span className="text-xs font-semibold text-[#666] uppercase tracking-wider">APP VERSION</span>
-                      <span className="text-xs font-mono bg-[#222] text-[#AAA] px-2 py-1 rounded">{projectVersion}</span>
+                    <div className="mt-4 pt-4 border-t border-slate-200 dark:border-[#1F2228] flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-500 dark:text-[#666] uppercase tracking-wider">APP VERSION</span>
+                      <span className="text-xs font-mono tabular-nums bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">{projectVersion}</span>
                     </div>
                   </div>
                 </>
@@ -473,19 +473,19 @@ export function Toolbar() {
 
               {sidebarView === 'storyboard-settings' && (
                 <div className="flex flex-col h-full">
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-[#1F2228] shrink-0">
-                    <button onClick={() => setSidebarView('settings')} className="p-1 hover:bg-[#1A1D24] rounded-md transition-colors text-white">
+                  <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 dark:border-[#1F2228] shrink-0">
+                    <button onClick={() => setSidebarView('settings')} className="p-1 hover:bg-slate-100 dark:hover:bg-[#1A1D24] rounded-md transition-colors text-slate-700 dark:text-white">
                       <ArrowLeft size={20} />
                     </button>
-                    <h2 className="text-[17px] font-semibold text-white tracking-wide">Storyboard Settings</h2>
+                    <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white tracking-wide">Storyboard Settings</h2>
                   </div>
                   <div className="p-6 flex flex-col gap-6 overflow-y-auto">
                     <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-white">Font Family</label>
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Font Family</label>
                       <select
                         value={state.globalFontFamily || 'Roboto'}
                         onChange={(e) => state.setGlobalFontFamily(e.target.value)}
-                        className="bg-[#222] border border-[#555] rounded px-3 py-2 text-sm text-[#E0E0E0] outline-none hover:border-[#666] transition-colors appearance-none cursor-pointer"
+                        className="bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-2 text-sm text-slate-900 dark:text-[#E0E0E0] outline-none hover:border-slate-400 dark:hover:border-[#666] transition-colors appearance-none cursor-pointer"
                       >
                         <option value="Roboto">Roboto</option>
                         <option value="Inter">Inter</option>
@@ -496,11 +496,11 @@ export function Toolbar() {
                     </div>
 
                     <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-white">Font Size</label>
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Font Size</label>
                       <select
                         value={state.globalFontSize || '11px'}
                         onChange={(e) => state.setGlobalFontSize(e.target.value)}
-                        className="bg-[#222] border border-[#555] rounded px-3 py-2 text-sm text-[#E0E0E0] outline-none hover:border-[#666] transition-colors appearance-none cursor-pointer"
+                        className="bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-2 text-sm text-slate-900 dark:text-[#E0E0E0] outline-none hover:border-slate-400 dark:hover:border-[#666] transition-colors appearance-none cursor-pointer"
                       >
                         <option value="9px">9px (Small)</option>
                         <option value="10px">10px (Normal)</option>
@@ -512,15 +512,15 @@ export function Toolbar() {
                     </div>
 
                     <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-white">Text Color</label>
-                      <div className="flex items-center gap-3 bg-[#222] border border-[#555] rounded px-3 py-1.5 focus-within:border-[#777] transition-colors">
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Text Color</label>
+                      <div className="flex items-center gap-3 bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-1.5 focus-within:border-slate-500 dark:focus-within:border-[#777] transition-colors">
                         <input
                           type="color"
                           value={state.globalTextColor || '#bbbbbb'}
                           onChange={(e) => state.setGlobalTextColor(e.target.value)}
                           className="w-8 h-8 p-0 border-0 rounded cursor-pointer bg-transparent shrink-0"
                         />
-                        <span className="text-sm text-[#E0E0E0] font-mono uppercase">{state.globalTextColor || '#BBBBBB'}</span>
+                        <span className="text-sm text-slate-800 dark:text-[#E0E0E0] font-mono uppercase">{state.globalTextColor || '#BBBBBB'}</span>
                       </div>
                     </div>
                   </div>
@@ -529,20 +529,20 @@ export function Toolbar() {
 
               {sidebarView === 'book-settings' && (
                 <div className="flex flex-col h-full">
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-[#1F2228] shrink-0">
-                    <button onClick={() => setSidebarView('settings')} className="p-1 hover:bg-[#1A1D24] rounded-md transition-colors text-white">
+                  <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 dark:border-[#1F2228] shrink-0">
+                    <button onClick={() => setSidebarView('settings')} className="p-1 hover:bg-slate-100 dark:hover:bg-[#1A1D24] rounded-md transition-colors text-slate-700 dark:text-white">
                       <ArrowLeft size={20} />
                     </button>
-                    <h2 className="text-[17px] font-semibold text-white tracking-wide">Book Settings</h2>
+                    <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white tracking-wide">Book Settings</h2>
                   </div>
                   
                   <div className="p-6 flex flex-col gap-6 overflow-y-auto">
                     <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-white">Headline Font</label>
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Headline Font</label>
                       <select
                         value={state.bookSettings.headlineFont}
                         onChange={(e) => state.setBookSettings({ headlineFont: e.target.value })}
-                        className="bg-[#222] border border-[#555] rounded px-3 py-2 text-sm text-[#E0E0E0] outline-none hover:border-[#666]"
+                        className="bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-2 text-sm text-slate-900 dark:text-[#E0E0E0] outline-none hover:border-slate-400 dark:hover:border-[#666]"
                       >
                         <option value="Uncial Antiqua">Uncial Antiqua</option>
                         <option value="Roboto">Roboto</option>
@@ -551,11 +551,11 @@ export function Toolbar() {
                       </select>
                     </div>
                     <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-white">Body Font</label>
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Body Font</label>
                       <select
                         value={state.bookSettings.bodyFont}
                         onChange={(e) => state.setBookSettings({ bodyFont: e.target.value })}
-                        className="bg-[#222] border border-[#555] rounded px-3 py-2 text-sm text-[#E0E0E0] outline-none hover:border-[#666]"
+                        className="bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-2 text-sm text-slate-900 dark:text-[#E0E0E0] outline-none hover:border-slate-400 dark:hover:border-[#666]"
                       >
                         <option value="Caudex">Caudex</option>
                         <option value="Roboto">Roboto</option>
@@ -565,93 +565,93 @@ export function Toolbar() {
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-white flex justify-between">
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
                         <span>Headline Size</span>
-                        <span className="text-[#888] font-mono">{state.bookSettings.headlineSize}px</span>
+                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.headlineSize}px</span>
                       </label>
                       <input
                         type="range" min="16" max="72"
                         value={state.bookSettings.headlineSize}
                         onChange={(e) => state.setBookSettings({ headlineSize: Number(e.target.value) })}
-                        className="w-full accent-white"
+                        className="w-full accent-slate-900 dark:accent-white"
                       />
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-white flex justify-between">
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
                         <span>Body Size</span>
-                        <span className="text-[#888] font-mono">{state.bookSettings.bodySize}px</span>
+                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.bodySize}px</span>
                       </label>
                       <input
                         type="range" min="10" max="36"
                         value={state.bookSettings.bodySize}
                         onChange={(e) => state.setBookSettings({ bodySize: Number(e.target.value) })}
-                        className="w-full accent-white"
+                        className="w-full accent-slate-900 dark:accent-white"
                       />
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-white flex justify-between">
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
                         <span>Top Padding</span>
-                        <span className="text-[#888] font-mono">{state.bookSettings.paddingTop}px</span>
+                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.paddingTop}px</span>
                       </label>
                       <input
                         type="range" min="0" max="160"
                         value={state.bookSettings.paddingTop}
                         onChange={(e) => state.setBookSettings({ paddingTop: Number(e.target.value) })}
-                        className="w-full accent-white"
+                        className="w-full accent-slate-900 dark:accent-white"
                       />
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-white flex justify-between">
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
                         <span>Bottom Padding</span>
-                        <span className="text-[#888] font-mono">{state.bookSettings.paddingBottom}px</span>
+                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.paddingBottom}px</span>
                       </label>
                       <input
                         type="range" min="0" max="160"
                         value={state.bookSettings.paddingBottom}
                         onChange={(e) => state.setBookSettings({ paddingBottom: Number(e.target.value) })}
-                        className="w-full accent-white"
+                        className="w-full accent-slate-900 dark:accent-white"
                       />
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-white flex justify-between">
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
                         <span>Padding (Center)</span>
-                        <span className="text-[#888] font-mono">{state.bookSettings.textPaddingCenterPercent}%</span>
+                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.textPaddingCenterPercent}%</span>
                       </label>
                       <input
                         type="range" min="0" max="50"
                         value={state.bookSettings.textPaddingCenterPercent}
                         onChange={(e) => state.setBookSettings({ textPaddingCenterPercent: Number(e.target.value) })}
-                        className="w-full accent-white"
+                        className="w-full accent-slate-900 dark:accent-white"
                       />
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-white flex justify-between">
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
                         <span>Padding (Edge)</span>
-                        <span className="text-[#888] font-mono">{state.bookSettings.textPaddingEdgePercent}%</span>
+                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.textPaddingEdgePercent}%</span>
                       </label>
                       <input
                         type="range" min="0" max="50"
                         value={state.bookSettings.textPaddingEdgePercent}
                         onChange={(e) => state.setBookSettings({ textPaddingEdgePercent: Number(e.target.value) })}
-                        className="w-full accent-white"
+                        className="w-full accent-slate-900 dark:accent-white"
                       />
                     </div>
 
                     <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-white flex justify-between">
+                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
                         <span>Headline Margin Bottom</span>
-                        <span className="text-[#888] font-mono">{state.bookSettings.headlineMargin}px</span>
+                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.headlineMargin}px</span>
                       </label>
                       <input
                         type="range" min="0" max="100"
                         value={state.bookSettings.headlineMargin}
                         onChange={(e) => state.setBookSettings({ headlineMargin: Number(e.target.value) })}
-                        className="w-full accent-white"
+                        className="w-full accent-slate-900 dark:accent-white"
                       />
                     </div>
                   </div>
@@ -663,25 +663,25 @@ export function Toolbar() {
       </AnimatePresence>
 
       {exportProgress && (
-        <div className="fixed inset-0 z-[150] bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-[#181818] border border-[#333] rounded-2xl shadow-2xl p-8 w-full max-w-sm flex flex-col items-center">
-            <div className="w-16 h-16 rounded-full bg-blue-500/10 flex items-center justify-center mb-6">
-              <FileDown size={32} className="text-blue-400 animate-bounce" />
+        <div className="fixed inset-0 z-[150] bg-black/50 dark:bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-300">
+          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-2xl shadow-2xl p-8 w-full max-w-sm flex flex-col items-center">
+            <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center mb-6">
+              <FileDown size={32} className="text-blue-600 dark:text-blue-400 animate-bounce" />
             </div>
             
-            <h2 className="text-xl font-bold text-white mb-2 text-center">Exporting PDF...</h2>
-            <p className="text-sm text-[#999] mb-8 text-center px-4">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2 text-center">Exporting PDF...</h2>
+            <p className="text-sm text-slate-500 dark:text-[#999] mb-8 text-center px-4">
               Please wait while your document is being generated.
             </p>
 
-            <div className="w-full bg-[#222] rounded-full h-2.5 mb-3 border border-[#333] overflow-hidden">
+            <div className="w-full bg-slate-100 dark:bg-[#222] rounded-full h-2.5 mb-3 border border-slate-200 dark:border-[#333] overflow-hidden">
               <div 
-                className="bg-blue-500 h-2.5 rounded-full transition-all duration-300 ease-out" 
+                className="bg-blue-600 dark:bg-blue-500 h-2.5 rounded-full transition-all duration-300 ease-out" 
                 style={{ width: `${exportProgress.total > 0 ? (exportProgress.current / exportProgress.total) * 100 : 0}%` }}
               ></div>
             </div>
             
-            <div className="flex justify-between w-full text-xs font-medium text-[#AAA] mb-2 px-1">
+            <div className="flex justify-between w-full text-xs font-medium text-slate-600 dark:text-[#AAA] tabular-nums mb-2 px-1">
               <span>Progress</span>
               <span>{exportProgress.current} / {exportProgress.total} pages</span>
             </div>
@@ -690,41 +690,41 @@ export function Toolbar() {
       )}
 
       {isExportModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col">
-            <h2 className="text-lg font-bold text-white mb-2">Export PDF</h2>
-            <p className="text-sm text-[#999] mb-6">
+        <div className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Export PDF</h2>
+            <p className="text-sm text-slate-600 dark:text-[#999] mb-6">
               Choose an export theme. The light version uses less ink and is optimized for printing on paper.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
               <button
                 onClick={() => handleExportPdf(true)}
-                className="flex flex-col items-center justify-center p-4 border border-[#444] hover:border-blue-500 hover:bg-[#222] rounded-lg transition-colors group"
+                className="flex flex-col items-center justify-center p-4 border border-slate-200 dark:border-[#444] hover:border-blue-500 hover:bg-slate-50 dark:hover:bg-[#222] rounded-lg transition-colors group"
               >
-                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-800 flex items-center justify-center mb-3">
+                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-800 border border-slate-200 dark:border-transparent flex items-center justify-center mb-3">
                   <Sun size={24} />
                 </div>
-                <span className="text-sm font-bold text-white mb-1">Light (Print)</span>
-                <span className="text-[10px] text-[#666] text-center">White background, saves ink</span>
+                <span className="text-sm font-bold text-slate-900 dark:text-white mb-1">Light (Print)</span>
+                <span className="text-[10px] text-slate-500 dark:text-[#666] text-center">White background, saves ink</span>
               </button>
 
               <button
                 onClick={() => handleExportPdf(false)}
-                className="flex flex-col items-center justify-center p-4 border border-[#444] hover:border-blue-500 hover:bg-[#222] rounded-lg transition-colors group"
+                className="flex flex-col items-center justify-center p-4 border border-slate-200 dark:border-[#444] hover:border-blue-500 hover:bg-slate-50 dark:hover:bg-[#222] rounded-lg transition-colors group"
               >
                 <div className="w-12 h-12 rounded-full bg-[#111] text-slate-100 flex items-center justify-center border border-[#333] mb-3">
                   <Moon size={24} />
                 </div>
-                <span className="text-sm font-bold text-white mb-1">Dark (Screen)</span>
-                <span className="text-[10px] text-[#666] text-center">Matches app theme, best for screens</span>
+                <span className="text-sm font-bold text-slate-900 dark:text-white mb-1">Dark (Screen)</span>
+                <span className="text-[10px] text-slate-500 dark:text-[#666] text-center">Matches app theme, best for screens</span>
               </button>
             </div>
 
             <div className="flex justify-end">
               <button
                 onClick={() => setIsExportModalOpen(false)}
-                className="px-4 py-2 bg-transparent hover:bg-[#2A2A2A] rounded text-sm text-[#E0E0E0] transition-colors"
+                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors"
               >
                 Cancel
               </button>
@@ -735,22 +735,22 @@ export function Toolbar() {
 
       {/* Clear Modal */}
       {isClearModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-[#181818] border border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-sm flex flex-col">
+        <div className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
+          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-sm flex flex-col">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-red-500/20 text-red-500 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-500/20 text-red-600 dark:text-red-500 flex items-center justify-center shrink-0">
                 <AlertTriangle size={20} />
               </div>
-              <h2 className="text-lg font-bold text-white">Clear Storyboard?</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Clear Storyboard?</h2>
             </div>
-            <p className="text-sm text-[#999] mb-6">
+            <p className="text-sm text-slate-600 dark:text-[#999] mb-6">
               This action will delete all shots, descriptions, and settings. This action can be undone immediately, but cannot be recovered later if you reload.
             </p>
 
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setIsClearModalOpen(false)}
-                className="px-4 py-2 bg-transparent hover:bg-[#2A2A2A] rounded text-sm text-[#E0E0E0] transition-colors border border-transparent"
+                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors border border-transparent"
               >
                 Cancel
               </button>
@@ -770,41 +770,41 @@ export function Toolbar() {
 
       {/* Keyboard Shortcuts Modal */}
       {isShortcutModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm" onClick={() => setIsShortcutModalOpen(false)}>
-          <div className="bg-[#181818] border border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm" onClick={() => setIsShortcutModalOpen(false)}>
+          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Keyboard size={20} />
                 Keyboard Shortcuts
               </h2>
-              <button onClick={() => setIsShortcutModalOpen(false)} className="text-[#666] hover:text-white transition-colors">
+              <button onClick={() => setIsShortcutModalOpen(false)} className="text-slate-400 dark:text-[#666] hover:text-slate-900 dark:hover:text-white transition-colors">
                 <X size={20} />
               </button>
             </div>
             
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm text-[#E0E0E0]">Save & Download Project</span>
-                <span className="text-xs font-mono bg-[#222] text-[#AAA] px-2 py-1 rounded">⌘S / Ctrl+S</span>
+                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Save & Download Project</span>
+                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">⌘S / Ctrl+S</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-[#E0E0E0]">Toggle View (Storyboard / Book)</span>
-                <span className="text-xs font-mono bg-[#222] text-[#AAA] px-2 py-1 rounded">Ctrl+V</span>
+                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Toggle View (Storyboard / Book)</span>
+                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">Ctrl+V</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-[#E0E0E0]">Preview Current View</span>
-                <span className="text-xs font-mono bg-[#222] text-[#AAA] px-2 py-1 rounded">Ctrl+P</span>
+                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Preview Current View</span>
+                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">Ctrl+P</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm text-[#E0E0E0]">Show Keyboard Shortcuts</span>
-                <span className="text-xs font-mono bg-[#222] text-[#AAA] px-2 py-1 rounded">?</span>
+                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Show Keyboard Shortcuts</span>
+                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">?</span>
               </div>
             </div>
             
             <div className="mt-8 flex justify-end">
               <button
                 onClick={() => setIsShortcutModalOpen(false)}
-                className="px-4 py-2 bg-[#222] hover:bg-[#333] border border-[#444] rounded text-sm text-white transition-colors"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-[#222] dark:hover:bg-[#333] border border-slate-200 dark:border-[#444] rounded text-sm text-slate-900 dark:text-white transition-colors"
               >
                 Close
               </button>

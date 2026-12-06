@@ -23,15 +23,15 @@ export function BookLayout() {
           <div key={shot.id} className="relative group flex flex-col items-center">
             {/* The Spread */}
             <div 
-              className="book-page w-[1400px] flex bg-[#fdfdfd] shadow-2xl relative overflow-hidden text-black transition-all"
+              className="book-page w-[1400px] flex bg-[#fdfdfd] border border-slate-200/80 dark:border-transparent shadow-[0_10px_30px_rgba(15,23,42,0.08)] dark:shadow-2xl relative overflow-hidden text-black transition-all"
               style={{ aspectRatio: '594 / 210' }}
             >
               
               {/* Control Toggle - Only visible on hover */}
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-[#222]/90 backdrop-blur-sm border border-[#333] border-t-0 rounded-b-md shadow-2xl flex items-center overflow-hidden z-20 hide-in-export">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-white/95 dark:bg-[#222]/90 backdrop-blur-sm border border-slate-200 dark:border-[#333] border-t-0 rounded-b-md shadow-xl dark:shadow-2xl flex items-center overflow-hidden z-20 hide-in-export">
                 <button
                   onClick={() => setBookLayout(shot.id, layout === 'image-left' ? 'text-left' : 'image-left')}
-                  className="px-6 py-4 text-sm font-medium text-[#E0E0E0] hover:bg-[#333] hover:text-white transition-colors flex items-center gap-3"
+                  className="px-6 py-4 text-sm font-medium text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#333] hover:text-slate-950 dark:hover:text-white transition-colors flex items-center gap-3"
                   title="Swap Image and Text"
                 >
                   <ArrowLeftRight size={18} />

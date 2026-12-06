@@ -23,6 +23,8 @@ export const exportPdf = async (
     elements.forEach(el => el.classList.add('is-exporting'));
     if (lightMode) {
       elements.forEach(el => el.classList.add('light-export'));
+    } else {
+      elements.forEach(el => el.classList.add('dark'));
     }
 
     await new Promise(resolve => setTimeout(resolve, 50));
@@ -71,6 +73,7 @@ export const exportPdf = async (
     elements.forEach(el => {
       el.classList.remove('is-exporting');
       if (lightMode) el.classList.remove('light-export');
+      else el.classList.remove('dark');
     });
 
     window.scrollTo({ top: originalScrollY, behavior: 'instant' });
@@ -82,6 +85,7 @@ export const exportPdf = async (
     elements.forEach(el => {
       el.classList.remove('is-exporting');
       if (lightMode) el.classList.remove('light-export');
+      else el.classList.remove('dark');
     });
     console.error('PDF Export failed:', error);
     

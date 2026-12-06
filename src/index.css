@@ -1,6 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Pliant:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&family=Roboto:wght@400;500;600&family=Open+Sans:wght@400;500;600&family=Lato:wght@400;700&family=Montserrat:wght@400;500;600&family=Uncial+Antiqua&family=Caudex:ital,wght@0,400;0,700;1,400;1,700&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -20,15 +21,15 @@
 @layer base {
   :root {
     color-scheme: light;
-    --bg-main: #D7CDCC;
-    --bg-sidebar: #0D0C0D;
-    --bg-elevated: #F0EBEB;
-    --text-primary: #0A0A0A;
-    --text-secondary: #969696;
-    --border-color: #C0B7B6;
+    --bg-main: #F1F3F5;
+    --bg-sidebar: #FFFFFF;
+    --bg-elevated: #F8FAFC;
+    --text-primary: #0F172A;
+    --text-secondary: #64748B;
+    --border-color: #E2E8F0;
     --tooltip-bg: #33FF33;
     --tooltip-text: #0D0C0D;
-    --accent: #222222;
+    --accent: #0F172A;
   }
   
   :root.dark {
@@ -61,10 +62,16 @@
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #333;
+    background: #CBD5E1;
     border-radius: 4px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
+  }
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #333;
+  }
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: #555;
   }
 
@@ -87,56 +94,53 @@
 
   .light-export.board-page {
     background-color: #ffffff !important;
-    border-color: #e5e5e5 !important;
+    border-color: #e2e8f0 !important;
   }
-  .light-export .bg-\[\#1E1E1E\] {
+  .light-export [class*="bg-[#1E1E1E]"] {
     background-color: #f8fafc !important;
   }
-  .light-export .bg-\[\#0F0F0F\] {
+  .light-export [class*="bg-[#0F0F0F]"] {
     background-color: #f1f5f9 !important;
   }
-  .light-export .bg-\[\#333\] {
+  .light-export [class*="bg-[#333]"] {
     background-color: #e2e8f0 !important;
   }
-  .light-export .bg-\[\#111\] {
+  .light-export [class*="bg-[#111]"] {
     background-color: #ffffff !important;
   }
-  .light-export .bg-\[\#222\] {
-    background-color: #ffffff !important;
+  .light-export [class*="bg-[#222]"] {
+    background-color: #f1f5f9 !important;
   }
-  .light-export .bg-\[\#2A2A2A\] {
+  .light-export [class*="bg-[#2A2A2A]"] {
     background-color: #cbd5e1 !important;
   }
   
-  .light-export .text-white,
   .light-export [class*="text-white"] {
     color: #0f172a !important;
   }
-  .light-export .text-\[\#E0E0E0\] {
+  .light-export [class*="text-[#E0E0E0]"] {
     color: #1e293b !important;
   }
-  .light-export .text-\[\#BBB\] {
+  .light-export [class*="text-[#BBB]"] {
+    color: #334155 !important;
+  }
+  .light-export [class*="text-[#999]"],
+  .light-export [class*="text-[#888]"] {
     color: #475569 !important;
   }
-  .light-export .text-\[\#999\],
-  .light-export .text-\[\#888\] {
-    color: #475569 !important;
-  }
-  .light-export .text-\[\#666\] {
+  .light-export [class*="text-[#666]"] {
     color: #64748b !important;
   }
-  .light-export .text-\[\#555\] {
+  .light-export [class*="text-[#555]"] {
     color: #64748b !important;
   }
-  .light-export .text-\[\#333\] {
+  .light-export [class*="text-[#333]"] {
     color: #94a3b8 !important;
   }
   .light-export .text-blue-400 {
     color: #2563eb !important;
   }
   
-  .light-export .border-\[\#333\],
-  .light-export .border-\[\#444\],
   .light-export [class*="border-[#"] {
     border-color: #e2e8f0 !important;
   }

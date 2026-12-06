@@ -51,25 +51,25 @@ export default function App() {
     <div className="font-sans text-text-primary h-[100dvh] w-full bg-bg-main selection:bg-blue-900/50 flex flex-col overflow-hidden">
       <Toolbar />
       {currentView === 'storyboard' ? <StoryboardGrid /> : <BookLayout />}
-      <footer className="bg-bg-sidebar border-t border-[#222] px-4 sm:px-6 py-2 flex flex-col sm:flex-row sm:items-center justify-between shrink-0 gap-2 sm:gap-0">
+      <footer className="bg-bg-sidebar border-t border-border px-4 sm:px-6 py-2 flex flex-col sm:flex-row sm:items-center justify-between shrink-0 gap-2 sm:gap-0">
         <div className="flex flex-wrap items-center gap-3 sm:space-x-4">
-          <div className="text-[9px] sm:text-[10px] text-[#969696] uppercase tracking-tighter">Total Shots: <span className="text-[#E0E0E0] font-bold">{shots.filter(s => s.image).length}</span></div>
-          <div className="text-[9px] sm:text-[10px] text-[#969696] uppercase tracking-tighter">Est. Runtime: <span className="text-[#E0E0E0] font-bold">{estimatedRuntime}</span></div>
-          <div className="text-[9px] sm:text-[10px] text-[#969696] uppercase tracking-tighter">Word Count: <span className="text-[#E0E0E0] font-bold">{totalWordCount}</span></div>
+          <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-[#969696] uppercase tracking-tighter">Total Shots: <span className="text-slate-900 dark:text-[#E0E0E0] font-bold tabular-nums">{shots.filter(s => s.image).length}</span></div>
+          <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-[#969696] uppercase tracking-tighter">Est. Runtime: <span className="text-slate-900 dark:text-[#E0E0E0] font-bold tabular-nums">{estimatedRuntime}</span></div>
+          <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-[#969696] uppercase tracking-tighter">Word Count: <span className="text-slate-900 dark:text-[#E0E0E0] font-bold tabular-nums">{totalWordCount}</span></div>
         </div>
         <div className="hidden sm:flex items-center gap-1">
-           <button onClick={() => setZoomLevel(90)} className="text-[#969696] hover:text-[#E0E0E0] p-1 transition-colors" title="Overview (90%)">
+           <button onClick={() => setZoomLevel(90)} className="text-slate-500 hover:text-slate-900 dark:text-[#969696] dark:hover:text-[#E0E0E0] p-1 transition-colors" title="Overview (90%)">
              <LayoutGrid size={14} />
            </button>
-           <button onClick={() => setZoomLevel(120)} className="text-[#969696] hover:text-[#E0E0E0] p-1 transition-colors mr-1" title="Full Width (120%)">
+           <button onClick={() => setZoomLevel(120)} className="text-slate-500 hover:text-slate-900 dark:text-[#969696] dark:hover:text-[#E0E0E0] p-1 transition-colors mr-1" title="Full Width (120%)">
              <Maximize size={14} />
            </button>
-           <div className="w-[1px] h-4 bg-[#333] mx-1"></div>
-           <button onClick={() => setZoomLevel(Math.max(50, zoomLevel - 10))} className="text-[#969696] hover:text-[#E0E0E0] p-1 transition-colors" title="Zoom Out">
+           <div className="w-[1px] h-4 bg-slate-200 dark:bg-[#333] mx-1"></div>
+           <button onClick={() => setZoomLevel(Math.max(50, zoomLevel - 10))} className="text-slate-500 hover:text-slate-900 dark:text-[#969696] dark:hover:text-[#E0E0E0] p-1 transition-colors" title="Zoom Out">
              <Minus size={14} />
            </button>
-           <div className="text-[10px] text-[#969696] font-mono w-[40px] text-center select-none">{zoomLevel}%</div>
-           <button onClick={() => setZoomLevel(Math.min(200, zoomLevel + 10))} className="text-[#969696] hover:text-[#E0E0E0] p-1 transition-colors" title="Zoom In">
+           <div className="text-[10px] text-slate-600 dark:text-[#969696] font-mono tabular-nums w-[40px] text-center select-none">{zoomLevel}%</div>
+           <button onClick={() => setZoomLevel(Math.min(200, zoomLevel + 10))} className="text-slate-500 hover:text-slate-900 dark:text-[#969696] dark:hover:text-[#E0E0E0] p-1 transition-colors" title="Zoom In">
              <Plus size={14} />
            </button>
         </div>

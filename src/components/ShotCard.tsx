@@ -117,7 +117,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
         {/* FRONT SIDE */}
         <div 
           className={cn(
-            "bg-[#1E1E1E] border border-[#333] rounded-sm p-2 flex flex-col w-full h-full",
+            "bg-slate-50/90 dark:bg-[#1E1E1E] border border-slate-200 dark:border-[#333] rounded-sm p-2 flex flex-col w-full h-full",
             isMetadataExpanded && "pointer-events-none"
           )}
           style={{ backfaceVisibility: 'hidden' }}
@@ -127,7 +127,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
             <>
               <div 
                 className={cn(
-                  "absolute top-2 right-2 z-20 p-1.5 bg-[#181818] hover:bg-[#2A2A2A] border border-[#333] hover:border-[#555] text-[#888] hover:text-[#E0E0E0] rounded cursor-grab active:cursor-grabbing shadow-lg hide-in-export transition-opacity opacity-0 group-hover/card:opacity-100"
+                  "absolute top-2 right-2 z-20 p-1.5 bg-white dark:bg-[#181818] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] border border-slate-200 dark:border-[#333] hover:border-slate-300 dark:hover:border-[#555] text-slate-500 dark:text-[#888] hover:text-slate-900 dark:hover:text-[#E0E0E0] rounded cursor-grab active:cursor-grabbing shadow-md dark:shadow-lg hide-in-export transition-opacity opacity-0 group-hover/card:opacity-100"
                 )}
                 {...attributes}
                 {...listeners}
@@ -140,14 +140,14 @@ export function ShotCard({ shot, index }: ShotCardProps) {
               )}>
                 <button 
                   onClick={(e) => { e.stopPropagation(); addShot(index + 1); }}
-                  className="p-1.5 bg-[#181818] hover:bg-[#2A2A2A] border border-[#333] hover:border-[#555] text-[#888] hover:text-[#E0E0E0] rounded shadow-lg transition-colors pointer-events-auto"
+                  className="p-1.5 bg-white dark:bg-[#181818] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] border border-slate-200 dark:border-[#333] hover:border-slate-300 dark:hover:border-[#555] text-slate-500 dark:text-[#888] hover:text-slate-900 dark:hover:text-[#E0E0E0] rounded shadow-md dark:shadow-lg transition-colors pointer-events-auto"
                   title="Add shot after"
                 >
                   <Plus size={13} />
                 </button>
                 <button 
                   onClick={(e) => { e.stopPropagation(); deleteShot(shot.id); }}
-                  className="p-1.5 bg-[#181818] hover:bg-[#2A2A2A] border border-[#333] hover:border-[#555] text-[#888] hover:text-red-400 rounded shadow-lg transition-colors pointer-events-auto"
+                  className="p-1.5 bg-white dark:bg-[#181818] hover:bg-red-50 dark:hover:bg-[#2A2A2A] border border-slate-200 dark:border-[#333] hover:border-red-300 dark:hover:border-[#555] text-slate-500 dark:text-[#888] hover:text-red-600 dark:hover:text-red-400 rounded shadow-md dark:shadow-lg transition-colors pointer-events-auto"
                   title="Delete shot"
                 >
                   <Trash2 size={13} />
@@ -157,7 +157,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
           )}
 
           <div className="flex justify-between items-center mb-1.5">
-            <span className="text-[10px] font-mono font-bold bg-[#222] text-[#888] px-1.5 rounded text-center inline-block py-0.5 min-w-[60px]">
+            <span className="text-[10px] font-mono font-bold tabular-nums bg-slate-200/80 dark:bg-[#222] text-slate-600 dark:text-[#888] px-1.5 rounded text-center inline-block py-0.5 min-w-[60px]">
               SHOT {String(index + 1).padStart(2, '0')}
             </span>
             <input
@@ -169,8 +169,8 @@ export function ShotCard({ shot, index }: ShotCardProps) {
               onKeyDown={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
               className={cn(
-                "text-[10px] font-semibold opacity-60 italic text-right bg-transparent border-none focus:outline-none focus:opacity-100 text-white focus:placeholder-[#666] w-full ml-2",
-                "placeholder-transparent group-hover/card:placeholder-[#666]"
+                "text-[10px] font-semibold opacity-75 italic text-right bg-transparent border-none focus:outline-none focus:opacity-100 text-slate-800 dark:text-white focus:placeholder-slate-400 dark:focus:placeholder-[#666] w-full ml-2",
+                "placeholder-transparent group-hover/card:placeholder-slate-400 dark:group-hover/card:placeholder-[#666]"
               )}
             />
           </div>
@@ -178,8 +178,8 @@ export function ShotCard({ shot, index }: ShotCardProps) {
           {/* Image Area */}
           <div 
             className={cn(
-              "flex-1 md:flex-auto lg:flex-1 aspect-[4/3] sm:aspect-auto min-h-[150px] sm:min-h-[100px] bg-[#0F0F0F] rounded mb-1.5 flex flex-col items-center justify-center relative group/image cursor-pointer overflow-hidden",
-              shot.image ? "border border-transparent" : "border border-solid border-[#444]"
+              "flex-1 md:flex-auto lg:flex-1 aspect-[4/3] sm:aspect-auto min-h-[150px] sm:min-h-[100px] bg-slate-100 dark:bg-[#0F0F0F] rounded mb-1.5 flex flex-col items-center justify-center relative group/image cursor-pointer overflow-hidden",
+              shot.image ? "border border-transparent" : "border border-dashed border-slate-300 dark:border-solid dark:border-[#444]"
             )}
             onDragOver={handleDragOver}
             onDrop={handleDrop}
@@ -195,28 +195,28 @@ export function ShotCard({ shot, index }: ShotCardProps) {
             {shot.image ? (
               <img src={shot.image} alt={`Shot ${index + 1}`} className="absolute inset-0 w-full h-full object-cover" loading="eager" decoding="sync" />
             ) : (
-              <div className="text-[10px] text-[#555] font-medium uppercase text-center leading-tight hide-in-export">
+              <div className="text-[10px] text-slate-400 dark:text-[#555] font-medium uppercase text-center leading-tight hide-in-export">
                 Drag & Drop Image
               </div>
             )}
-            <div className="absolute inset-0 bg-black/0 group-hover/image:bg-black/20 transition-colors pointer-events-none" />
+            <div className="absolute inset-0 bg-black/0 group-hover/image:bg-black/10 dark:group-hover/image:bg-black/20 transition-colors pointer-events-none" />
           </div>
 
           <div className="mb-1 flex-1 flex flex-col min-h-[50px] mt-1">
             <RichTextEditor
               value={shot.description}
               onChange={(val) => updateShot(shot.id, { description: val })}
-              className="flex-1 text-[9px] leading-tight text-[#BBB] bg-transparent border-none shadow-none"
+              className="flex-1 text-[9px] leading-tight text-slate-700 dark:text-[#BBB] bg-transparent border-none shadow-none"
             />
           </div>
 
           {/* Read-only metadata summary */}
           {(shot.metadata.shotType || shot.metadata.focalLength || shot.metadata.cameraMovement || shot.metadata.dialogue) && (
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 pt-1.5 border-t border-[#222]">
-              {shot.metadata.shotType && <div className="text-[8px] text-[#A1A1AA]"><span className="text-[#555] uppercase font-semibold mr-1">Type</span>{shot.metadata.shotType}</div>}
-              {shot.metadata.focalLength && <div className="text-[8px] text-[#A1A1AA]"><span className="text-[#555] uppercase font-semibold mr-1">Lens</span>{shot.metadata.focalLength}</div>}
-              {shot.metadata.cameraMovement && <div className="text-[8px] text-[#A1A1AA]"><span className="text-[#555] uppercase font-semibold mr-1">Move</span>{shot.metadata.cameraMovement}</div>}
-              {shot.metadata.dialogue && <div className="text-[8px] text-[#A1A1AA] w-full mt-0.5"><span className="text-[#555] uppercase font-semibold mr-1">Notes</span><span className="italic">{shot.metadata.dialogue}</span></div>}
+            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 pt-1.5 border-t border-slate-200 dark:border-[#222]">
+              {shot.metadata.shotType && <div className="text-[8px] text-slate-700 dark:text-[#A1A1AA]"><span className="text-slate-400 dark:text-[#555] uppercase font-semibold mr-1">Type</span>{shot.metadata.shotType}</div>}
+              {shot.metadata.focalLength && <div className="text-[8px] text-slate-700 dark:text-[#A1A1AA]"><span className="text-slate-400 dark:text-[#555] uppercase font-semibold mr-1">Lens</span>{shot.metadata.focalLength}</div>}
+              {shot.metadata.cameraMovement && <div className="text-[8px] text-slate-700 dark:text-[#A1A1AA]"><span className="text-slate-400 dark:text-[#555] uppercase font-semibold mr-1">Move</span>{shot.metadata.cameraMovement}</div>}
+              {shot.metadata.dialogue && <div className="text-[8px] text-slate-700 dark:text-[#A1A1AA] w-full mt-0.5"><span className="text-slate-400 dark:text-[#555] uppercase font-semibold mr-1">Notes</span><span className="italic">{shot.metadata.dialogue}</span></div>}
             </div>
           )}
 
@@ -224,7 +224,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
           <button 
             onClick={() => setIsMetadataExpanded(true)}
             className={cn(
-              "flex items-center justify-center gap-1 text-[9px] text-[#666] hover:text-[#999] py-1 mt-auto uppercase tracking-wider font-semibold hide-in-export",
+              "flex items-center justify-center gap-1 text-[9px] text-slate-500 hover:text-slate-800 dark:text-[#666] dark:hover:text-[#999] py-1 mt-auto uppercase tracking-wider font-semibold hide-in-export",
               "opacity-0 group-hover/card:opacity-100"
             )}
           >
@@ -236,17 +236,17 @@ export function ShotCard({ shot, index }: ShotCardProps) {
         {/* BACK SIDE */}
         <div 
           className={cn(
-            "absolute inset-0 bg-[#1E1E1E] border border-[#333] rounded-sm p-3 flex flex-col hide-in-export shadow-xl",
+            "absolute inset-0 bg-slate-50 dark:bg-[#1E1E1E] border border-slate-200 dark:border-[#333] rounded-sm p-3 flex flex-col hide-in-export shadow-xl",
             !isMetadataExpanded && "pointer-events-none"
           )}
           style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
         >
           <div className="flex justify-between items-center mb-3">
-            <span className="text-[10px] font-mono font-bold bg-[#222] text-[#888] px-1.5 rounded text-center inline-block py-0.5 min-w-[60px]">
+            <span className="text-[10px] font-mono font-bold tabular-nums bg-slate-200/80 dark:bg-[#222] text-slate-600 dark:text-[#888] px-1.5 rounded text-center inline-block py-0.5 min-w-[60px]">
               SHOT {String(index + 1).padStart(2, '0')}
             </span>
             {shot.sceneNumber && (
-              <span className="text-[10px] font-semibold opacity-60 italic text-right text-white ml-2">
+              <span className="text-[10px] font-semibold opacity-75 italic text-right text-slate-800 dark:text-white ml-2">
                 {shot.sceneNumber}
               </span>
             )}
@@ -254,7 +254,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
 
           <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-1 pb-2 custom-scrollbar">
             <div className="flex flex-col">
-              <label className="text-[9px] text-[#888] uppercase font-semibold mb-1 tracking-wider">Shot Type</label>
+              <label className="text-[9px] text-slate-500 dark:text-[#888] uppercase font-semibold mb-1 tracking-wider">Shot Type</label>
               <select 
                 value={shot.metadata.shotType}
                 onChange={(e) => {
@@ -265,14 +265,14 @@ export function ShotCard({ shot, index }: ShotCardProps) {
                 }}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="bg-[#111] border border-[#333] rounded px-2 py-1.5 text-[#E0E0E0] outline-none w-full text-[11px] focus:border-[#555]"
+                className="bg-white dark:bg-[#111] border border-slate-300 dark:border-[#333] rounded px-2 py-1.5 text-slate-900 dark:text-[#E0E0E0] outline-none w-full text-[11px] focus:border-slate-500 dark:focus:border-[#555]"
               >
                 <option value="">- Select -</option>
                 {SHOT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div className="flex flex-col">
-              <label className="text-[9px] text-[#888] uppercase font-semibold mb-1 tracking-wider">Focal Length</label>
+              <label className="text-[9px] text-slate-500 dark:text-[#888] uppercase font-semibold mb-1 tracking-wider">Focal Length</label>
               <input 
                 type="text" 
                 placeholder="e.g. 50mm"
@@ -281,11 +281,11 @@ export function ShotCard({ shot, index }: ShotCardProps) {
                 onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="bg-[#111] border border-[#333] rounded px-2 py-1.5 text-[#E0E0E0] outline-none w-full text-[11px] focus:border-[#555] placeholder:text-[#444]"
+                className="bg-white dark:bg-[#111] border border-slate-300 dark:border-[#333] rounded px-2 py-1.5 text-slate-900 dark:text-[#E0E0E0] outline-none w-full text-[11px] focus:border-slate-500 dark:focus:border-[#555] placeholder:text-slate-400 dark:placeholder:text-[#444]"
               />
             </div>
             <div className="flex flex-col">
-              <label className="text-[9px] text-[#888] uppercase font-semibold mb-1 tracking-wider">Camera Movement</label>
+              <label className="text-[9px] text-slate-500 dark:text-[#888] uppercase font-semibold mb-1 tracking-wider">Camera Movement</label>
               <input 
                 type="text" 
                 placeholder="e.g. Pan, Tilt, Dolly"
@@ -294,11 +294,11 @@ export function ShotCard({ shot, index }: ShotCardProps) {
                 onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="bg-[#111] border border-[#333] rounded px-2 py-1.5 text-[#E0E0E0] outline-none w-full text-[11px] focus:border-[#555] placeholder:text-[#444]"
+                className="bg-white dark:bg-[#111] border border-slate-300 dark:border-[#333] rounded px-2 py-1.5 text-slate-900 dark:text-[#E0E0E0] outline-none w-full text-[11px] focus:border-slate-500 dark:focus:border-[#555] placeholder:text-slate-400 dark:placeholder:text-[#444]"
               />
             </div>
             <div className="flex flex-col">
-              <label className="text-[9px] text-[#888] uppercase font-semibold mb-1 tracking-wider">Dialogue / Notes</label>
+              <label className="text-[9px] text-slate-500 dark:text-[#888] uppercase font-semibold mb-1 tracking-wider">Dialogue / Notes</label>
               <textarea 
                 rows={4}
                 placeholder="Actor lines, SFX..."
@@ -307,14 +307,14 @@ export function ShotCard({ shot, index }: ShotCardProps) {
                 onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="bg-[#111] border border-[#333] rounded px-2 py-1.5 text-[#E0E0E0] outline-none w-full text-[11px] focus:border-[#555] resize-none placeholder:text-[#444]"
+                className="bg-white dark:bg-[#111] border border-slate-300 dark:border-[#333] rounded px-2 py-1.5 text-slate-900 dark:text-[#E0E0E0] outline-none w-full text-[11px] focus:border-slate-500 dark:focus:border-[#555] resize-none placeholder:text-slate-400 dark:placeholder:text-[#444]"
               />
             </div>
           </div>
 
           <button 
             onClick={() => setIsMetadataExpanded(false)}
-            className="flex items-center justify-center gap-1 text-[9px] text-[#666] hover:text-[#999] py-1 mt-auto uppercase tracking-wider font-semibold border-t border-[#333] pt-2"
+            className="flex items-center justify-center gap-1 text-[9px] text-slate-500 hover:text-slate-800 dark:text-[#666] dark:hover:text-[#999] py-1 mt-auto uppercase tracking-wider font-semibold border-t border-slate-200 dark:border-[#333] pt-2"
           >
             <ChevronRight size={12} className="rotate-180" />
             <span>Hide Details</span>
