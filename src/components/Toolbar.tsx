@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useStore } from '../store';
-import { Undo2, Redo2, Trash2, Download, Upload, FileDown, Moon, Sun, AlertTriangle, Settings, Settings2, X, Type, Play, Menu, File, Plus, Info, LayoutTemplate, BookOpen, ArrowLeft, ChevronRight, Keyboard } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useStore, isStoryboardUntouched } from '../store';
+import { Undo2, Redo2, Trash2, Download, Upload, FileDown, Moon, Sun, AlertTriangle, Settings, Settings2, X, Type, Play, Menu, File, Plus, Info, LayoutTemplate, BookOpen, ArrowLeft, ChevronRight, Keyboard, FileJson, CheckCircle2, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { exportPdf, exportBookPdf } from '../lib/export';
+import { forceLatestUpdate } from '../lib/pwa';
 import { PreviewMode } from './PreviewMode';
 import { PreviewBookMode } from './PreviewBookMode';
 import { motion, AnimatePresence } from 'motion/react';
@@ -14,6 +15,12 @@ export function Toolbar() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [exportProgress, setExportProgress] = useState<{current: number, total: number} | null>(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isImportDropActive, setIsImportDropActive] = useState(false);
+  const [isGlobalDragActive, setIsGlobalDragActive] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [isUpdatingApp, setIsUpdatingApp] = useState(false);
+  const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isPreviewBookOpen, setIsPreviewBookOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -31,8 +38,31 @@ export function Toolbar() {
   };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fileMenuRef = useRef<HTMLDivElement>(null);
+  const dragCounterRef = useRef(0);
+  const toastTimeoutRef = useRef<number | null>(null);
+  const isExportingRef = useRef(false);
 
-  const handlePreviewClick = () => {
+  const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
+    if (toastTimeoutRef.current) {
+      window.clearTimeout(toastTimeoutRef.current);
+    }
+    setToastMessage({ text, type });
+    toastTimeoutRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 3500);
+  }, []);
+
+  const handleForceLatestUpdate = useCallback(async () => {
+    if (isUpdatingApp) return;
+    setIsUpdatingApp(true);
+    const result = await forceLatestUpdate();
+    if (!result.ok) {
+      setIsUpdatingApp(false);
+      showToast(result.error || 'Could not update right now.', 'error');
+    }
+  }, [isUpdatingApp, showToast]);
+
+  const handlePreviewClick = useCallback(() => {
     const pages = document.querySelectorAll('.board-page');
     let visiblePageIndex = 0;
     
@@ -46,30 +76,101 @@ export function Toolbar() {
       }
     }
     
-    setPreviewStartIndex(Math.min(visiblePageIndex * 8, state.shots.length - 1));
+    const currentShots = useStore.getState().shots;
+    setPreviewStartIndex(Math.min(visiblePageIndex * 8, currentShots.length - 1));
     setIsPreviewOpen(true);
-  };
+  }, []);
 
-  const handleExportJson = () => {
+  const handleExportJson = useCallback(() => {
+    const current = useStore.getState();
     const data = {
-      projectName: state.projectName,
-      projectVersion: state.projectVersion,
-      headerCenter: state.headerCenter,
-      headerRight: state.headerRight,
-      footerLeft: state.footerLeft,
-      footerCenter: state.footerCenter,
-      globalFontFamily: state.globalFontFamily,
-      globalTextColor: state.globalTextColor,
-      globalFontSize: state.globalFontSize,
-      shots: state.shots,
+      projectName: current.projectName,
+      projectVersion: current.projectVersion,
+      headerCenter: current.headerCenter,
+      headerRight: current.headerRight,
+      footerLeft: current.footerLeft,
+      footerCenter: current.footerCenter,
+      globalFontFamily: current.globalFontFamily,
+      globalTextColor: current.globalTextColor,
+      globalFontSize: current.globalFontSize,
+      bookSettings: current.bookSettings,
+      bookLayouts: current.bookLayouts,
+      shots: current.shots,
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${projectName.replace(/\s+/g, '_')}_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
+    const safeName = (current.projectName || 'Project_Name').trim().replace(/\s+/g, '_');
+    a.download = `${safeName}_${format(new Date(), 'yyyy-MM-dd_HHmm')}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  }, []);
+
+  const handleExportBookPdf = useCallback(async () => {
+    if (isExportingRef.current) return;
+    isExportingRef.current = true;
+    setExportProgress({ current: 0, total: 0 });
+    try {
+      await exportBookPdf(useStore.getState().projectName, (current, total) => {
+        setExportProgress({ current, total });
+      });
+    } finally {
+      setExportProgress(null);
+      isExportingRef.current = false;
+    }
+  }, []);
+
+  const processImportFile = useCallback((file: File, fromModal: boolean = false) => {
+    const isJsonFile =
+      file.name.toLowerCase().endsWith('.json') ||
+      file.type === 'application/json' ||
+      file.type === 'text/json';
+
+    if (!isJsonFile) {
+      const errorMsg = file.type.startsWith('image/')
+        ? 'Please drop an exported .json project file (drop images directly onto a shot card).'
+        : 'Invalid file type. Please choose an exported .json project file.';
+      if (fromModal) {
+        setImportError(errorMsg);
+      } else {
+        showToast(errorMsg, 'error');
+      }
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const data = JSON.parse(event.target?.result as string);
+        if (data && Array.isArray(data.shots)) {
+          importState(data);
+          setImportError(null);
+          setIsImportModalOpen(false);
+          showToast(`Imported "${data.projectName || 'Storyboard'}"`, 'success');
+        } else {
+          const msg = 'Invalid project file format.';
+          if (fromModal) setImportError(msg);
+          else showToast(msg, 'error');
+        }
+      } catch (err) {
+        console.error('Failed to import JSON', err);
+        const msg = 'Invalid project file. Could not parse JSON.';
+        if (fromModal) setImportError(msg);
+        else showToast(msg, 'error');
+      }
+    };
+    reader.readAsText(file);
+  }, [importState, showToast]);
+
+  const handleNewProjectClick = () => {
+    setIsFileMenuOpen(false);
+    const current = useStore.getState();
+    if (isStoryboardUntouched(current)) {
+      clearState();
+      return;
+    }
+    setIsClearModalOpen(true);
   };
 
   useEffect(() => {
@@ -86,20 +187,35 @@ export function Toolbar() {
     function handleKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
       const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
-      
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      const current = useStore.getState();
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         handleExportJson();
+        return;
       }
 
-      if (e.ctrlKey && e.key.toLowerCase() === 'v') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
         e.preventDefault();
-        state.setCurrentView(state.currentView === 'storyboard' ? 'book' : 'storyboard');
+        if (isExportingRef.current) return;
+        setIsFileMenuOpen(false);
+        setIsMobileMenuOpen(false);
+        if (current.currentView === 'book') {
+          handleExportBookPdf();
+        } else {
+          setIsExportModalOpen(true);
+        }
+        return;
       }
 
-      if (e.ctrlKey && e.key.toLowerCase() === 'p') {
+      if (e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'v' && !isInput) {
         e.preventDefault();
-        if (state.currentView === 'storyboard') {
+        current.setCurrentView(current.currentView === 'storyboard' ? 'book' : 'storyboard');
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        if (current.currentView === 'storyboard') {
           handlePreviewClick();
         } else {
           setIsPreviewBookOpen(true);
@@ -115,41 +231,105 @@ export function Toolbar() {
         setIsShortcutModalOpen(false);
         setIsExportModalOpen(false);
         setIsClearModalOpen(false);
+        setIsImportModalOpen(false);
         setIsPreviewOpen(false);
         setIsPreviewBookOpen(false);
       }
     }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [state, handleExportJson, handlePreviewClick]);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
+  }, [handleExportJson, handleExportBookPdf, handlePreviewClick]);
+
+  useEffect(() => {
+    const isNonImageFileDrag = (dt: DataTransfer | null): boolean => {
+      if (!dt || !dt.types?.includes('Files')) return false;
+      const items = Array.from(dt.items || []);
+      if (items.length > 0 && items.every(item => item.kind === 'file' && item.type.startsWith('image/'))) {
+        return false;
+      }
+      return true;
+    };
+
+    const handleDragEnter = (e: DragEvent) => {
+      if (!isNonImageFileDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      dragCounterRef.current += 1;
+      if (!isImportModalOpen) {
+        setIsGlobalDragActive(true);
+      }
+    };
+
+    const handleDragOver = (e: DragEvent) => {
+      if (!isNonImageFileDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    };
+
+    const handleDragLeave = (e: DragEvent) => {
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+      if (dragCounterRef.current === 0) {
+        setIsGlobalDragActive(false);
+      }
+    };
+
+    const handleDrop = (e: DragEvent) => {
+      dragCounterRef.current = 0;
+      setIsGlobalDragActive(false);
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      if (file.type.startsWith('image/')) return;
+      e.preventDefault();
+      processImportFile(file, false);
+    };
+
+    const resetDrag = () => {
+      dragCounterRef.current = 0;
+      setIsGlobalDragActive(false);
+    };
+
+    window.addEventListener('dragenter', handleDragEnter);
+    window.addEventListener('dragover', handleDragOver);
+    window.addEventListener('dragleave', handleDragLeave);
+    window.addEventListener('drop', handleDrop);
+    window.addEventListener('dragend', resetDrag);
+    window.addEventListener('blur', resetDrag);
+
+    return () => {
+      window.removeEventListener('dragenter', handleDragEnter);
+      window.removeEventListener('dragover', handleDragOver);
+      window.removeEventListener('dragleave', handleDragLeave);
+      window.removeEventListener('drop', handleDrop);
+      window.removeEventListener('dragend', resetDrag);
+      window.removeEventListener('blur', resetDrag);
+      if (toastTimeoutRef.current) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, [isImportModalOpen, processImportFile]);
 
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = JSON.parse(e.target?.result as string);
-        if (data && data.shots) {
-          importState(data);
-        }
-      } catch (err) {
-        console.error('Failed to import JSON', err);
-        alert('Invalid project file');
-      }
-    };
-    reader.readAsText(file);
+    processImportFile(file, isImportModalOpen);
     e.target.value = '';
   };
 
   const handleExportPdf = async (lightMode: boolean) => {
+    if (isExportingRef.current) return;
+    isExportingRef.current = true;
     setIsExportModalOpen(false);
     setExportProgress({ current: 0, total: 0 });
-    await exportPdf(projectName, lightMode, (current, total) => {
-      setExportProgress({ current, total });
-    });
-    setExportProgress(null);
+    try {
+      await exportPdf(useStore.getState().projectName, lightMode, (current, total) => {
+        setExportProgress({ current, total });
+      });
+    } finally {
+      setExportProgress(null);
+      isExportingRef.current = false;
+    }
   };
 
   return (
@@ -165,12 +345,9 @@ export function Toolbar() {
               <span>File</span>
             </button>
             {isFileMenuOpen && (
-              <div className="absolute top-full left-0 mt-2 w-64 bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-md shadow-xl dark:shadow-2xl py-2 z-[110]">
+              <div className="absolute top-full left-0 mt-2 w-72 bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-md shadow-xl dark:shadow-2xl py-2 z-[110]">
                 <button
-                  onClick={() => {
-                    setIsFileMenuOpen(false);
-                    setIsClearModalOpen(true);
-                  }}
+                  onClick={handleNewProjectClick}
                   className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
                 >
                   <Plus size={18} className="text-slate-500 dark:text-[#AAA]" />
@@ -179,12 +356,16 @@ export function Toolbar() {
                 <button
                   onClick={() => {
                     setIsFileMenuOpen(false);
-                    fileInputRef.current?.click();
+                    setImportError(null);
+                    setIsImportModalOpen(true);
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
                 >
-                  <Upload size={18} className="text-slate-500 dark:text-[#AAA]" />
-                  <span>Import</span>
+                  <div className="flex items-center gap-3">
+                    <Upload size={18} className="text-slate-500 dark:text-[#AAA]" />
+                    <span>Import</span>
+                  </div>
+                  <span className="text-slate-400 dark:text-[#666] text-[11px]">Drop .json</span>
                 </button>
                 <button
                   onClick={() => {
@@ -205,24 +386,30 @@ export function Toolbar() {
                     setIsFileMenuOpen(false);
                     setIsExportModalOpen(true);
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
                 >
-                  <FileDown size={18} className="text-slate-500 dark:text-[#AAA]" />
-                  <span>Export Storyboard as PDF</span>
+                  <div className="flex items-center gap-3">
+                    <FileDown size={18} className="text-slate-500 dark:text-[#AAA]" />
+                    <span>Export Storyboard as PDF</span>
+                  </div>
+                  {state.currentView === 'storyboard' && (
+                    <span className="text-slate-400 dark:text-[#666] text-xs">⌘E</span>
+                  )}
                 </button>
                 <button
-                  onClick={async () => {
+                  onClick={() => {
                     setIsFileMenuOpen(false);
-                    setExportProgress({ current: 0, total: 0 });
-                    await exportBookPdf(projectName, (current, total) => {
-                      setExportProgress({ current, total });
-                    });
-                    setExportProgress(null);
+                    handleExportBookPdf();
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
                 >
-                  <FileDown size={18} className="text-slate-500 dark:text-[#AAA]" />
-                  <span>Export Book as PDF</span>
+                  <div className="flex items-center gap-3">
+                    <FileDown size={18} className="text-slate-500 dark:text-[#AAA]" />
+                    <span>Export Book as PDF</span>
+                  </div>
+                  {state.currentView === 'book' && (
+                    <span className="text-slate-400 dark:text-[#666] text-xs">⌘E</span>
+                  )}
                 </button>
               </div>
             )}
@@ -400,10 +587,21 @@ export function Toolbar() {
                     </div>
                     <button
                       onClick={() => setIsShortcutModalOpen(true)}
-                      className="flex items-center gap-3 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white transition-colors w-full text-left"
+                      className="flex items-center gap-3 px-6 py-3.5 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white transition-colors w-full text-left"
                     >
                       <Keyboard size={18} className="stroke-[1.5]" />
                       <span className="text-[11px] font-semibold tracking-wider uppercase">Keyboard Shortcuts</span>
+                    </button>
+                    <button
+                      onClick={handleForceLatestUpdate}
+                      disabled={isUpdatingApp}
+                      className="flex items-center gap-3 px-6 py-3.5 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white transition-colors w-full text-left disabled:opacity-60"
+                      title="Clear cached app files and load the latest deployed version"
+                    >
+                      <RefreshCw size={18} className={`stroke-[1.5] ${isUpdatingApp ? 'animate-spin text-blue-600 dark:text-blue-400' : ''}`} />
+                      <span className="text-[11px] font-semibold tracking-wider uppercase">
+                        {isUpdatingApp ? 'Installing Update...' : 'Force Latest Update'}
+                      </span>
                     </button>
                   </div>
                 </>
@@ -466,6 +664,20 @@ export function Toolbar() {
                     <div className="mt-4 pt-4 border-t border-slate-200 dark:border-[#1F2228] flex items-center justify-between">
                       <span className="text-xs font-semibold text-slate-500 dark:text-[#666] uppercase tracking-wider">APP VERSION</span>
                       <span className="text-xs font-mono tabular-nums bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">{projectVersion}</span>
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-200 dark:border-[#1F2228] flex flex-col gap-2.5">
+                      <button
+                        onClick={handleForceLatestUpdate}
+                        disabled={isUpdatingApp}
+                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold tracking-wide transition-colors disabled:opacity-60"
+                      >
+                        <RefreshCw size={14} className={isUpdatingApp ? 'animate-spin' : ''} />
+                        <span>{isUpdatingApp ? 'Installing Latest Update...' : 'Force Latest Update'}</span>
+                      </button>
+                      <p className="text-[11px] text-slate-500 dark:text-[#777] leading-relaxed">
+                        Fetches and installs the newest version immediately—even in installed Mac or iOS web apps. Your saved storyboards stay untouched.
+                      </p>
                     </div>
                   </div>
                 </>
@@ -733,24 +945,24 @@ export function Toolbar() {
         </div>
       )}
 
-      {/* Clear Modal */}
+      {/* Save Before New Modal */}
       {isClearModalOpen && (
         <div className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-sm flex flex-col">
+          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-500/20 text-red-600 dark:text-red-500 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                 <AlertTriangle size={20} />
               </div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Clear Storyboard?</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Save current file before starting new?</h2>
             </div>
-            <p className="text-sm text-slate-600 dark:text-[#999] mb-6">
-              This action will delete all shots, descriptions, and settings. This action can be undone immediately, but cannot be recovered later if you reload.
+            <p className="text-sm text-slate-600 dark:text-[#999] mb-6 leading-relaxed">
+              Your current storyboard has unsaved edits. Save and download your current file before creating a new project?
             </p>
 
-            <div className="flex justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-2.5">
               <button
                 onClick={() => setIsClearModalOpen(false)}
-                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors border border-transparent"
+                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors"
               >
                 Cancel
               </button>
@@ -759,11 +971,164 @@ export function Toolbar() {
                   clearState();
                   setIsClearModalOpen(false);
                 }}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded text-sm text-white font-semibold transition-colors"
+                className="px-4 py-2 bg-transparent hover:bg-red-50 dark:hover:bg-red-500/15 text-red-600 dark:text-red-400 rounded text-sm font-medium transition-colors border border-slate-200 dark:border-[#333]"
               >
-                Clear All Shots
+                Don&apos;t Save
+              </button>
+              <button
+                onClick={() => {
+                  handleExportJson();
+                  clearState();
+                  setIsClearModalOpen(false);
+                }}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 rounded text-sm text-white dark:text-slate-950 font-semibold transition-colors flex items-center gap-2"
+              >
+                <Download size={15} />
+                <span>Save &amp; Start New</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Modal with Drag & Drop + Hint */}
+      {isImportModalOpen && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm"
+          onClick={() => setIsImportModalOpen(false)}
+        >
+          <div
+            className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <FileJson size={20} className="text-blue-600 dark:text-blue-400" />
+                Import Storyboard
+              </h2>
+              <button
+                onClick={() => setIsImportModalOpen(false)}
+                className="text-slate-400 dark:text-[#666] hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              onDragEnter={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsImportDropActive(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsImportDropActive(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsImportDropActive(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsImportDropActive(false);
+                const file = e.dataTransfer.files?.[0];
+                if (file) {
+                  processImportFile(file, true);
+                }
+              }}
+              className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                isImportDropActive
+                  ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/10 scale-[1.01]'
+                  : 'border-slate-300 dark:border-[#444] bg-slate-50/70 dark:bg-[#141414] hover:border-slate-400 dark:hover:border-[#666] hover:bg-slate-100/70 dark:hover:bg-[#1E1E1E]'
+              }`}
+            >
+              <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3">
+                <Upload size={22} />
+              </div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white mb-1">
+                Drag &amp; drop your exported .json file here
+              </p>
+              <p className="text-xs text-slate-500 dark:text-[#888]">
+                or click to browse from your computer
+              </p>
+            </div>
+
+            {importError && (
+              <div className="mt-3 px-3 py-2 rounded-md bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-400">
+                {importError}
+              </div>
+            )}
+
+            <div className="mt-4 px-3.5 py-2.5 rounded-lg bg-slate-100 dark:bg-[#222] border border-slate-200/80 dark:border-[#333] flex items-start gap-2.5">
+              <Info size={15} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+              <p className="text-xs text-slate-600 dark:text-[#AAA] leading-relaxed">
+                <span className="font-semibold text-slate-800 dark:text-white">Tip:</span> You can also drag and drop your exported <span className="font-mono">.json</span> file directly anywhere onto the app window to import it instantly.
+              </p>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                onClick={() => setIsImportModalOpen(false)}
+                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Drag & Drop Import Overlay */}
+      {isGlobalDragActive && (
+        <div
+          className="fixed inset-0 z-[160] bg-slate-900/35 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-6 pointer-events-auto"
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dragCounterRef.current = 0;
+            setIsGlobalDragActive(false);
+            const file = e.dataTransfer?.files?.[0];
+            if (file && !file.type.startsWith('image/')) {
+              processImportFile(file, false);
+            }
+          }}
+        >
+          <div className="bg-white/95 dark:bg-[#181818]/95 border-2 border-dashed border-blue-500 rounded-2xl shadow-2xl px-10 py-12 max-w-md w-full flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-150 pointer-events-none">
+            <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+              <FileJson size={30} />
+            </div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">
+              Drop to Import Storyboard
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-[#999]">
+              Release your exported <span className="font-mono">.json</span> file to load it into Storyboarder
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-14 left-1/2 -translate-x-1/2 z-[170] pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className={`px-4 py-2.5 rounded-lg shadow-xl border flex items-center gap-2.5 text-sm font-medium ${
+            toastMessage.type === 'error'
+              ? 'bg-red-50 dark:bg-[#2A1515] border-red-200 dark:border-red-500/40 text-red-700 dark:text-red-300'
+              : 'bg-white dark:bg-[#181818] border-slate-200 dark:border-[#333] text-slate-800 dark:text-white'
+          }`}>
+            {toastMessage.type === 'error' ? (
+              <AlertTriangle size={16} className="shrink-0 text-red-600 dark:text-red-400" />
+            ) : (
+              <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+            )}
+            <span>{toastMessage.text}</span>
           </div>
         </div>
       )}
@@ -786,6 +1151,10 @@ export function Toolbar() {
               <div className="flex items-center justify-between">
                 <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Save & Download Project</span>
                 <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">⌘S / Ctrl+S</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Export as PDF</span>
+                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">⌘E / Ctrl+E</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Toggle View (Storyboard / Book)</span>

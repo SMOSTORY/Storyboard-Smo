@@ -215,8 +215,14 @@ export const useStore = create<Store>()(
       },
 
       clearState: () => {
+        const { theme, currentView } = get();
         get().saveHistory();
-        set({ ...defaultState, shots: Array.from({ length: 8 }).map(createEmptyShot) });
+        set({
+          ...defaultState,
+          theme,
+          currentView,
+          shots: Array.from({ length: 8 }).map(createEmptyShot),
+        });
       },
 
       undo: () => {
@@ -260,3 +266,47 @@ export const useStore = create<Store>()(
     }
   )
 );
+
+export const isStoryboardUntouched = (state: StoryboardState): boolean => {
+  const isDefaultMeta =
+    (state.projectName === 'Project Name' || state.projectName.trim() === '') &&
+    !state.headerCenter.trim() &&
+    !state.headerRight.trim() &&
+    !state.footerLeft.trim() &&
+    !state.footerCenter.trim();
+
+  const areShotsEmpty =
+    state.shots.length === 8 &&
+    state.shots.every((shot) => {
+      const plainDesc = (shot.description || '').replace(/<[^>]*>?/gm, '').trim();
+      return (
+        !shot.image &&
+        !shot.sceneNumber.trim() &&
+        !plainDesc &&
+        !shot.metadata.shotType &&
+        !shot.metadata.cameraMovement &&
+        !shot.metadata.focalLength &&
+        !shot.metadata.dialogue
+      );
+    });
+
+  const isDefaultTypography =
+    state.globalFontFamily === 'Roboto' &&
+    state.globalTextColor.toUpperCase() === '#BBBBBB' &&
+    state.globalFontSize === '11px';
+
+  const isDefaultBook =
+    Object.keys(state.bookLayouts || {}).length === 0 &&
+    state.bookSettings.headlineFont === 'Uncial Antiqua' &&
+    state.bookSettings.bodyFont === 'Caudex' &&
+    state.bookSettings.paddingTop === 90 &&
+    state.bookSettings.paddingBottom === 40 &&
+    state.bookSettings.textPaddingCenterPercent === 5 &&
+    state.bookSettings.textPaddingEdgePercent === 5 &&
+    state.bookSettings.headlineMargin === 20 &&
+    state.bookSettings.headlineSize === 32 &&
+    state.bookSettings.bodySize === 16;
+
+  return isDefaultMeta && areShotsEmpty && isDefaultTypography && isDefaultBook;
+};
+
