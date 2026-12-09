@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useStore, isStoryboardUntouched } from '../store';
-import { Undo2, Redo2, Trash2, Download, Upload, FileDown, Moon, Sun, AlertTriangle, Settings, Settings2, X, Type, Play, Menu, File, Plus, Info, LayoutTemplate, BookOpen, ArrowLeft, ChevronRight, Keyboard, FileJson, CheckCircle2, RefreshCw, ExternalLink } from 'lucide-react';
+import { Undo2, Redo2, Trash2, Download, Upload, FileDown, Moon, Sun, AlertTriangle, Settings, Settings2, X, Type, Play, Menu, File, Plus, Info, LayoutTemplate, BookOpen, ArrowLeft, ChevronRight, Keyboard, FileJson, CheckCircle2, RefreshCw, ExternalLink, FileText, Copy, Check } from 'lucide-react';
 import { format } from 'date-fns';
 import { exportPdf, exportBookPdf } from '../lib/export';
 import { forceLatestUpdate } from '../lib/pwa';
+import { parseScriptToStoryboardState, GEMINI_SCRIPT_PROMPT } from '../lib/scriptImport';
 import { PreviewMode } from './PreviewMode';
 import { PreviewBookMode } from './PreviewBookMode';
 import { motion, AnimatePresence } from 'motion/react';
@@ -16,6 +17,13 @@ export function Toolbar() {
   const [exportProgress, setExportProgress] = useState<{current: number, total: number} | null>(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isScriptImportModalOpen, setIsScriptImportModalOpen] = useState(false);
+  const [scriptImportTab, setScriptImportTab] = useState<'file' | 'paste'>('file');
+  const [scriptPasteText, setScriptPasteText] = useState('');
+  const [scriptImportError, setScriptImportError] = useState<string | null>(null);
+  const [isScriptDropActive, setIsScriptDropActive] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [showPromptPreview, setShowPromptPreview] = useState(false);
   const [isImportDropActive, setIsImportDropActive] = useState(false);
   const [isGlobalDragActive, setIsGlobalDragActive] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -37,6 +45,7 @@ export function Toolbar() {
     setShowOnboardingTooltip(false);
   };
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scriptFileInputRef = useRef<HTMLInputElement>(null);
   const fileMenuRef = useRef<HTMLDivElement>(null);
   const dragCounterRef = useRef(0);
   const toastTimeoutRef = useRef<number | null>(null);
@@ -121,47 +130,80 @@ export function Toolbar() {
     }
   }, []);
 
-  const processImportFile = useCallback((file: File, fromModal: boolean = false) => {
-    const isJsonFile =
-      file.name.toLowerCase().endsWith('.json') ||
-      file.type === 'application/json' ||
-      file.type === 'text/json';
-
-    if (!isJsonFile) {
-      const errorMsg = file.type.startsWith('image/')
-        ? 'Please drop an exported .json project file (drop images directly onto a shot card).'
-        : 'Invalid file type. Please choose an exported .json project file.';
-      if (fromModal) {
-        setImportError(errorMsg);
-      } else {
-        showToast(errorMsg, 'error');
-      }
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
+  const importRawText = useCallback(
+    (rawText: string, source: 'global' | 'import-modal' | 'script-modal') => {
       try {
-        const data = JSON.parse(event.target?.result as string);
-        if (data && Array.isArray(data.shots)) {
-          importState(data);
-          setImportError(null);
-          setIsImportModalOpen(false);
-          showToast(`Imported "${data.projectName || 'Storyboard'}"`, 'success');
-        } else {
-          const msg = 'Invalid project file format.';
-          if (fromModal) setImportError(msg);
-          else showToast(msg, 'error');
-        }
+        const nextState = parseScriptToStoryboardState(rawText, useStore.getState());
+        importState(nextState);
+        setImportError(null);
+        setScriptImportError(null);
+        setIsImportModalOpen(false);
+        setIsScriptImportModalOpen(false);
+        setScriptPasteText('');
+        showToast(
+          `Loaded "${nextState.projectName || 'Storyboard'}" (${nextState.shots.length} shots)`,
+          'success'
+        );
       } catch (err) {
-        console.error('Failed to import JSON', err);
-        const msg = 'Invalid project file. Could not parse JSON.';
-        if (fromModal) setImportError(msg);
-        else showToast(msg, 'error');
+        console.error('Failed to import storyboard/script', err);
+        const msg = err instanceof Error ? err.message : 'Invalid file format.';
+        if (source === 'script-modal') {
+          setScriptImportError(msg);
+        } else if (source === 'import-modal') {
+          setImportError(msg);
+        } else {
+          showToast(msg, 'error');
+        }
       }
-    };
-    reader.readAsText(file);
-  }, [importState, showToast]);
+    },
+    [importState, showToast]
+  );
+
+  const processImportFile = useCallback(
+    (file: File, source: 'global' | 'import-modal' | 'script-modal' = 'global') => {
+      const lowerName = file.name.toLowerCase();
+      const isSupportedFile =
+        lowerName.endsWith('.json') ||
+        lowerName.endsWith('.csv') ||
+        file.type === 'application/json' ||
+        file.type === 'text/json' ||
+        file.type === 'text/csv' ||
+        file.type === 'application/csv' ||
+        file.type === 'application/vnd.ms-excel';
+
+      if (!isSupportedFile) {
+        const errorMsg = file.type.startsWith('image/')
+          ? 'Please drop a .json or .csv file (drop images directly onto a shot card).'
+          : 'Invalid file type. Please choose a .json or .csv file.';
+        if (source === 'script-modal') {
+          setScriptImportError(errorMsg);
+        } else if (source === 'import-modal') {
+          setImportError(errorMsg);
+        } else {
+          showToast(errorMsg, 'error');
+        }
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const content = (event.target?.result as string) || '';
+        importRawText(content, source);
+      };
+      reader.readAsText(file);
+    },
+    [importRawText, showToast]
+  );
+
+  const handleCopyGeminiPrompt = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(GEMINI_SCRIPT_PROMPT);
+      setPromptCopied(true);
+      window.setTimeout(() => setPromptCopied(false), 2000);
+    } catch {
+      showToast('Could not copy automatically — open "Preview prompt" to copy manually.', 'error');
+    }
+  }, [showToast]);
 
   const handleNewProjectClick = () => {
     setIsFileMenuOpen(false);
@@ -232,6 +274,7 @@ export function Toolbar() {
         setIsExportModalOpen(false);
         setIsClearModalOpen(false);
         setIsImportModalOpen(false);
+        setIsScriptImportModalOpen(false);
         setIsPreviewOpen(false);
         setIsPreviewBookOpen(false);
       }
@@ -254,7 +297,7 @@ export function Toolbar() {
       if (!isNonImageFileDrag(e.dataTransfer)) return;
       e.preventDefault();
       dragCounterRef.current += 1;
-      if (!isImportModalOpen) {
+      if (!isImportModalOpen && !isScriptImportModalOpen) {
         setIsGlobalDragActive(true);
       }
     };
@@ -282,7 +325,7 @@ export function Toolbar() {
       if (!file) return;
       if (file.type.startsWith('image/')) return;
       e.preventDefault();
-      processImportFile(file, false);
+      processImportFile(file, 'global');
     };
 
     const resetDrag = () => {
@@ -308,12 +351,19 @@ export function Toolbar() {
         window.clearTimeout(toastTimeoutRef.current);
       }
     };
-  }, [isImportModalOpen, processImportFile]);
+  }, [isImportModalOpen, isScriptImportModalOpen, processImportFile]);
 
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    processImportFile(file, isImportModalOpen);
+    processImportFile(file, isImportModalOpen ? 'import-modal' : 'global');
+    e.target.value = '';
+  };
+
+  const handleScriptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    processImportFile(file, 'script-modal');
     e.target.value = '';
   };
 
@@ -366,6 +416,20 @@ export function Toolbar() {
                     <span>Import</span>
                   </div>
                   <span className="text-slate-400 dark:text-[#666] text-[11px]">Drop .json</span>
+                </button>
+                <button
+                  onClick={() => {
+                    setIsFileMenuOpen(false);
+                    setScriptImportError(null);
+                    setIsScriptImportModalOpen(true);
+                  }}
+                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
+                >
+                  <div className="flex items-center gap-3">
+                    <FileText size={18} className="text-slate-500 dark:text-[#AAA]" />
+                    <span>Script Import</span>
+                  </div>
+                  <span className="text-slate-400 dark:text-[#666] text-[11px]">JSON / CSV</span>
                 </button>
                 <button
                   onClick={() => {
@@ -493,9 +557,16 @@ export function Toolbar() {
       <input 
         ref={fileInputRef}
         type="file" 
-        accept=".json" 
+        accept=".json,.csv,application/json,text/csv" 
         className="hidden" 
         onChange={handleImportJson} 
+      />
+      <input
+        ref={scriptFileInputRef}
+        type="file"
+        accept=".json,.csv,application/json,text/csv"
+        className="hidden"
+        onChange={handleScriptFileChange}
       />
 
       {/* Mobile Menu Overlay */}
@@ -1064,7 +1135,7 @@ export function Toolbar() {
                 setIsImportDropActive(false);
                 const file = e.dataTransfer.files?.[0];
                 if (file) {
-                  processImportFile(file, true);
+                  processImportFile(file, 'import-modal');
                 }
               }}
               className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
@@ -1093,7 +1164,7 @@ export function Toolbar() {
             <div className="mt-4 px-3.5 py-2.5 rounded-lg bg-slate-100 dark:bg-[#222] border border-slate-200/80 dark:border-[#333] flex items-start gap-2.5">
               <Info size={15} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
               <p className="text-xs text-slate-600 dark:text-[#AAA] leading-relaxed">
-                <span className="font-semibold text-slate-800 dark:text-white">Tip:</span> You can also drag and drop your exported <span className="font-mono">.json</span> file directly anywhere onto the app window to import it instantly.
+                <span className="font-semibold text-slate-800 dark:text-white">Tip:</span> You can also drag and drop your exported <span className="font-mono">.json</span> or <span className="font-mono">.csv</span> file directly anywhere onto the app window to import it instantly.
               </p>
             </div>
 
@@ -1104,6 +1175,179 @@ export function Toolbar() {
               >
                 Cancel
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Script Import Modal (JSON / CSV + Gemini Prompt) */}
+      {isScriptImportModalOpen && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm"
+          onClick={() => setIsScriptImportModalOpen(false)}
+        >
+          <div
+            className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-xl shadow-2xl p-6 w-full max-w-lg flex flex-col max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <FileText size={20} className="text-blue-600 dark:text-blue-400" />
+                Script Import
+              </h2>
+              <button
+                onClick={() => setIsScriptImportModalOpen(false)}
+                className="text-slate-400 dark:text-[#666] hover:text-slate-900 dark:hover:text-white transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-[#999] mb-4 leading-relaxed">
+              Import a <span className="font-mono font-semibold">.json</span> or <span className="font-mono font-semibold">.csv</span> script breakdown (for example generated by Gemini) to convert it directly into storyboard cards.
+            </p>
+
+            {/* Step 1: Copy Gemini Prompt */}
+            <div className="mb-4 p-3.5 rounded-lg bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#2C2C2C] flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white">Need Gemini to format your script?</span>
+                  <span className="text-[11px] text-slate-500 dark:text-[#888]">Copy this prompt, paste your script at the bottom, and import the JSON output.</span>
+                </div>
+                <button
+                  onClick={handleCopyGeminiPrompt}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
+                >
+                  {promptCopied ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{promptCopied ? 'Copied!' : 'Copy Prompt'}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPromptPreview(!showPromptPreview)}
+                className="self-start text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                {showPromptPreview ? 'Hide prompt template' : 'Preview prompt template'}
+              </button>
+              {showPromptPreview && (
+                <pre className="p-2.5 rounded bg-white dark:bg-[#0E0E0E] border border-slate-200 dark:border-[#2A2A2A] text-[10px] font-mono text-slate-700 dark:text-[#BBB] overflow-x-auto max-h-40 whitespace-pre-wrap">
+                  {GEMINI_SCRIPT_PROMPT}
+                </pre>
+              )}
+            </div>
+
+            {/* Step 2: Upload / Drop or Paste Tabs */}
+            <div className="flex bg-slate-100 dark:bg-[#222] p-1 rounded-lg border border-slate-200/80 dark:border-[#333] mb-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setScriptImportTab('file');
+                  setScriptImportError(null);
+                }}
+                className={`flex-1 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  scriptImportTab === 'file'
+                    ? 'bg-white text-slate-950 shadow-xs dark:bg-[#333] dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-[#999] dark:hover:text-white'
+                }`}
+              >
+                Upload / Drop File (.json / .csv)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setScriptImportTab('paste');
+                  setScriptImportError(null);
+                }}
+                className={`flex-1 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  scriptImportTab === 'paste'
+                    ? 'bg-white text-slate-950 shadow-xs dark:bg-[#333] dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-[#999] dark:hover:text-white'
+                }`}
+              >
+                Paste JSON / CSV
+              </button>
+            </div>
+
+            {scriptImportTab === 'file' ? (
+              <div
+                onClick={() => scriptFileInputRef.current?.click()}
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsScriptDropActive(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsScriptDropActive(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsScriptDropActive(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsScriptDropActive(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) {
+                    processImportFile(file, 'script-modal');
+                  }
+                }}
+                className={`border-2 border-dashed rounded-xl p-7 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                  isScriptDropActive
+                    ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/10 scale-[1.01]'
+                    : 'border-slate-300 dark:border-[#444] bg-slate-50/70 dark:bg-[#141414] hover:border-slate-400 dark:hover:border-[#666] hover:bg-slate-100/70 dark:hover:bg-[#1E1E1E]'
+                }`}
+              >
+                <div className="w-11 h-11 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2.5">
+                  <Upload size={20} />
+                </div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white mb-1">
+                  Drag &amp; drop a .json or .csv script file
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#888]">
+                  or click to choose a file from your device
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <textarea
+                  rows={7}
+                  value={scriptPasteText}
+                  onChange={(e) => setScriptPasteText(e.target.value)}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  placeholder={'Paste Gemini JSON or CSV output here...\n\nExample JSON:\n{\n  "projectName": "Warum sind wir hier?",\n  "shots": [{ "sceneNumber": "Szene 1", "description": "...", "metadata": { "shotType": "LS", "dialogue": "..." } }]\n}'}
+                  className="w-full rounded-lg border border-slate-300 dark:border-[#3A3A3A] bg-slate-50 dark:bg-[#121212] p-3 text-xs font-mono text-slate-900 dark:text-[#E0E0E0] focus:outline-none focus:border-blue-500 resize-y placeholder:text-slate-400 dark:placeholder:text-[#555]"
+                />
+              </div>
+            )}
+
+            {scriptImportError && (
+              <div className="mt-3 px-3 py-2 rounded-md bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-400">
+                {scriptImportError}
+              </div>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsScriptImportModalOpen(false)}
+                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors"
+              >
+                Cancel
+              </button>
+              {scriptImportTab === 'paste' && (
+                <button
+                  type="button"
+                  onClick={() => importRawText(scriptPasteText, 'script-modal')}
+                  disabled={!scriptPasteText.trim()}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed rounded text-sm text-white font-semibold transition-colors"
+                >
+                  Convert to Storyboard
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1124,7 +1368,7 @@ export function Toolbar() {
             setIsGlobalDragActive(false);
             const file = e.dataTransfer?.files?.[0];
             if (file && !file.type.startsWith('image/')) {
-              processImportFile(file, false);
+              processImportFile(file, 'global');
             }
           }}
         >
@@ -1136,7 +1380,7 @@ export function Toolbar() {
               Drop to Import Storyboard
             </h2>
             <p className="text-sm text-slate-500 dark:text-[#999]">
-              Release your exported <span className="font-mono">.json</span> file to load it into Storyboarder
+              Release your <span className="font-mono">.json</span> or <span className="font-mono">.csv</span> file to load it into Storyboarder
             </p>
           </div>
         </div>
