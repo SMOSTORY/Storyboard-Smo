@@ -22,12 +22,18 @@ export default function App() {
     const root = document.documentElement;
     const applyTheme = () => {
       root.classList.remove('light', 'dark');
-      if (theme === 'system') {
-        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        root.classList.add(systemTheme);
-      } else {
-        root.classList.add(theme);
-      }
+      const resolvedTheme =
+        theme === 'system'
+          ? window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light'
+          : theme;
+      root.classList.add(resolvedTheme);
+
+      // Keep iOS / Safari status bar theme-color synced with active Light/Dark surface
+      const themeHex = resolvedTheme === 'dark' ? '#12141A' : '#F4F6FA';
+      const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+      metaTags.forEach((tag) => tag.setAttribute('content', themeHex));
     };
 
     applyTheme();
@@ -38,6 +44,22 @@ export default function App() {
     media.addEventListener('change', handleChange);
     return () => media.removeEventListener('change', handleChange);
   }, [theme]);
+
+  useEffect(() => {
+    const resetWindowScroll = () => {
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+    };
+    window.addEventListener('focusout', resetWindowScroll);
+    window.addEventListener('orientationchange', resetWindowScroll);
+    window.addEventListener('pageshow', resetWindowScroll);
+    return () => {
+      window.removeEventListener('focusout', resetWindowScroll);
+      window.removeEventListener('orientationchange', resetWindowScroll);
+      window.removeEventListener('pageshow', resetWindowScroll);
+    };
+  }, []);
 
   const { estimatedRuntime, totalWordCount } = useMemo(() => {
     let totalWords = 0;
@@ -63,13 +85,13 @@ export default function App() {
   }, [shotList?.shots]);
 
   return (
-    <div className="font-sans text-text-primary h-[100dvh] w-full tactile-desk selection:bg-[#F96815]/20 flex flex-col overflow-hidden">
+    <div className="fixed inset-0 font-sans text-text-primary h-full w-full tactile-desk selection:bg-[#F96815]/20 flex flex-col overflow-hidden">
       <Toolbar />
 
       {currentView === 'shotlist' && <ShotListView />}
       {currentView === 'storyboard' && <StoryboardGrid />}
 
-      <footer className="tactile-bar border-t px-4 sm:px-6 py-2 flex flex-col sm:flex-row sm:items-center justify-between shrink-0 gap-2 sm:gap-0 relative z-20">
+      <footer className="tactile-bar border-t safe-bottom-footer flex flex-col sm:flex-row sm:items-center justify-between shrink-0 gap-2 sm:gap-0 relative z-20">
         {currentView === 'shotlist' ? (
           <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-[11px] text-[#5B6270] dark:text-[#949CA9]">
             <div>

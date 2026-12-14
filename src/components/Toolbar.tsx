@@ -475,7 +475,7 @@ export function Toolbar() {
 
   return (
     <>
-      <header className="tactile-bar flex items-center justify-between gap-3 px-3 sm:px-5 py-2.5 border-b relative z-[90] shrink-0">
+      <header className="tactile-bar flex items-center justify-between gap-3 safe-top-header border-b relative z-[90] shrink-0">
         {/* Left: File + Preview */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <div className="relative" ref={fileMenuRef}>
@@ -693,7 +693,7 @@ export function Toolbar() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 240 }}
-              className="tactile-panel w-[296px] h-full border-y-0 border-r-0 rounded-none flex flex-col pt-5"
+              className="tactile-panel w-[296px] h-full border-y-0 border-r-0 rounded-none flex flex-col safe-sidebar-panel"
               onClick={(e) => e.stopPropagation()}
             >
               {sidebarView === 'main' && (
@@ -1476,7 +1476,7 @@ export function Toolbar() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-14 left-1/2 -translate-x-1/2 z-[170] pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
+        <div className="fixed safe-toast-bottom left-1/2 -translate-x-1/2 z-[170] pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
           <div
             className={`tactile-panel px-4 py-2.5 rounded-2xl flex items-center gap-2.5 text-xs font-semibold ${
               toastMessage.type === 'error'

@@ -37,13 +37,13 @@ export function PreviewMode({ onClose, initialIndex = 0 }: PreviewModeProps) {
       {/* Top Bar Navigation */}
       <button 
         onClick={onClose}
-        className="absolute top-6 right-6 p-2 text-white/50 hover:text-white bg-black/20 hover:bg-black/50 rounded-full transition-all z-50"
+        className="absolute top-[calc(1.5rem+env(safe-area-inset-top,0px))] right-6 p-2 text-white/50 hover:text-white bg-black/20 hover:bg-black/50 rounded-full transition-all z-50"
       >
         <X size={24} />
       </button>
 
       {/* Shot Number Indicator */}
-      <div className="absolute top-6 left-6 text-white/40 text-sm font-mono tracking-widest z-50">
+      <div className="absolute top-[calc(1.5rem+env(safe-area-inset-top,0px))] left-6 text-white/40 text-sm font-mono tracking-widest z-50">
         [{currentIndex + 1} / {validShots.length}]
       </div>
 
