@@ -1,12 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Pliant:wght@400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700&family=Roboto:wght@400;500;600&family=Open+Sans:wght@400;500;600&family=Lato:wght@400;700&family=Montserrat:wght@400;500;600&family=Uncial+Antiqua&family=Caudex:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Roboto:wght@400;500;600&family=Open+Sans:wght@400;500;600&family=Lato:wght@400;700&family=Montserrat:wght@400;500;600&display=swap');
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-pliant: "Pliant", sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   --color-bg-main: var(--bg-main);
   --color-bg-sidebar: var(--bg-sidebar);
   --color-bg-elevated: var(--bg-elevated);
@@ -21,72 +19,541 @@
 @layer base {
   :root {
     color-scheme: light;
-    --bg-main: #F1F3F5;
-    --bg-sidebar: #FFFFFF;
-    --bg-elevated: #F8FAFC;
-    --text-primary: #0F172A;
-    --text-secondary: #64748B;
-    --border-color: #E2E8F0;
-    --tooltip-bg: #33FF33;
-    --tooltip-text: #0D0C0D;
-    --accent: #0F172A;
-  }
-  
-  :root.dark {
-    color-scheme: dark;
-    --bg-main: #1A1A1A;
-    --bg-sidebar: #0D0C0D;
-    --bg-elevated: #222222;
-    --text-primary: #E0E0E0;
-    --text-secondary: #969696;
-    --border-color: #333333;
-    --tooltip-bg: #33FF33;
-    --tooltip-text: #0D0C0D;
-    --accent: #333333;
+    --bg-main: #ECEEF2;
+    --bg-sidebar: #F6F7FA;
+    --bg-elevated: #FFFFFF;
+    --text-primary: #111318;
+    --text-secondary: #5B6270;
+    --text-muted: #848C9B;
+    --border-color: #D7DCE4;
+    --tooltip-bg: #14171D;
+    --tooltip-text: #F8FAFC;
+    --accent: #F96815;
+    --paper-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.028'/%3E%3C/svg%3E");
+    --chassis-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)' opacity='0.022'/%3E%3C/svg%3E");
   }
 
-  html {
-    background-color: var(--bg-main);
+  :root.dark {
+    color-scheme: dark;
+    --bg-main: #0C0E12;
+    --bg-sidebar: #13161C;
+    --bg-elevated: #181B22;
+    --text-primary: #F3F5F9;
+    --text-secondary: #949CA9;
+    --text-muted: #69717E;
+    --border-color: #262B35;
+    --tooltip-bg: #F96815;
+    --tooltip-text: #FFFFFF;
+    --accent: #FF7426;
+    --paper-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.042'/%3E%3C/svg%3E");
+    --chassis-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)' opacity='0.048'/%3E%3C/svg%3E");
   }
+
+  html,
   body {
     background-color: var(--bg-main);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
 @layer utilities {
+  /* =====================================================================
+     MODERN NEO-SKEUOMORPHIC PAPER + PRECISION HARDWARE MATERIAL SYSTEM
+     Cool Gallery Light & Matte Obsidian Dark — Zero Yellow/Beige
+     ===================================================================== */
+
+  /* Studio Desk Backdrop */
+  .tactile-desk {
+    background-color: #ECEEF2;
+    background-image:
+      var(--chassis-grain),
+      radial-gradient(ellipse 85% 50% at 50% -10%, rgba(255, 255, 255, 0.9), transparent 72%),
+      linear-gradient(180deg, #F1F3F7 0%, #E7EAEF 100%);
+  }
+  .dark .tactile-desk {
+    background-color: #0B0D11;
+    background-image:
+      var(--chassis-grain),
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(255, 118, 42, 0.055), transparent 65%),
+      radial-gradient(ellipse 70% 50% at 50% 110%, rgba(56, 114, 255, 0.045), transparent 70%),
+      linear-gradient(180deg, #101318 0%, #0A0C0F 100%);
+  }
+
+  /* Precision Glass-Silver Header & Footer Bar */
+  .tactile-bar {
+    background-color: rgba(248, 249, 252, 0.92);
+    background-image:
+      var(--chassis-grain),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(240, 243, 248, 0.94) 100%);
+    backdrop-filter: blur(14px);
+    border-color: #D5DBE4;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -1px 0 rgba(17, 19, 24, 0.05),
+      0 4px 18px -6px rgba(15, 23, 42, 0.08);
+  }
+  .dark .tactile-bar {
+    background-color: rgba(18, 20, 26, 0.94);
+    background-image:
+      var(--chassis-grain),
+      linear-gradient(180deg, rgba(28, 31, 40, 0.96) 0%, rgba(16, 18, 23, 0.96) 100%);
+    backdrop-filter: blur(16px);
+    border-color: #242934;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.075),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.7),
+      0 8px 24px -6px rgba(0, 0, 0, 0.65);
+  }
+
+  /* Elevated Frosted / Ceramic Hardware Panel (Modals, Sidebar, Controls) */
+  .tactile-panel {
+    background-color: #FFFFFF;
+    background-image:
+      var(--paper-grain),
+      linear-gradient(180deg, #FFFFFF 0%, #F7F8FB 100%);
+    border: 1px solid #D8DDE6;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.04),
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 14px 36px -14px rgba(15, 23, 42, 0.14);
+  }
+  .dark .tactile-panel {
+    background-color: #161920;
+    background-image:
+      var(--chassis-grain),
+      linear-gradient(180deg, #1E222B 0%, #14171D 100%);
+    border: 1px solid #2A303C;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.085),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+      0 2px 4px rgba(0, 0, 0, 0.45),
+      0 20px 48px -14px rgba(0, 0, 0, 0.78);
+  }
+
+  /* Crisp Cold-Pressed Paper Sheet with Realistic Stacked Pages Underneath */
+  .tactile-paper-sheet {
+    position: relative;
+    background-color: #FFFFFF;
+    background-image:
+      var(--paper-grain),
+      linear-gradient(180deg, #FFFFFF 0%, #FBFCFE 100%);
+    border: 1px solid #D9DEE7;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 1px 2px rgba(15, 23, 42, 0.05),
+      0 5px 0 -2px #F6F7FA,
+      0 5px 0 -1px rgba(15, 23, 42, 0.08),
+      0 10px 0 -4px #EEF0F5,
+      0 10px 0 -3px rgba(15, 23, 42, 0.07),
+      0 18px 38px -12px rgba(15, 23, 42, 0.16);
+  }
+  .dark .tactile-paper-sheet {
+    background-color: #171A21;
+    background-image:
+      var(--paper-grain),
+      linear-gradient(180deg, #1C2029 0%, #15181F 100%);
+    border: 1px solid #2A303C;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 2px 4px rgba(0, 0, 0, 0.45),
+      0 5px 0 -2px #13161C,
+      0 5px 0 -1px rgba(255, 255, 255, 0.06),
+      0 10px 0 -4px #0F1217,
+      0 10px 0 -3px rgba(255, 255, 255, 0.04),
+      0 22px 48px -12px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Storyboard Drafting Sheet (Clean Paper Feel without bottom stack offset) */
+  .tactile-paper {
+    background-color: #FFFFFF;
+    background-image:
+      var(--paper-grain),
+      linear-gradient(180deg, #FFFFFF 0%, #F9FAFC 100%);
+    border: 1px solid #D7DCE5;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 2px 4px rgba(15, 23, 42, 0.04),
+      0 18px 42px -14px rgba(15, 23, 42, 0.15);
+  }
+  .dark .tactile-paper {
+    background-color: #171A21;
+    background-image:
+      var(--paper-grain),
+      linear-gradient(180deg, #1C2029 0%, #14171E 100%);
+    border: 1px solid #292F3B;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.075),
+      0 4px 10px rgba(0, 0, 0, 0.45),
+      0 24px 54px -14px rgba(0, 0, 0, 0.82);
+  }
+
+  /* Fine Ruled Stationery Paper Texture for Script Writing */
+  .tactile-lined-paper {
+    background-color: #FFFFFF;
+    background-image:
+      var(--paper-grain),
+      repeating-linear-gradient(
+        180deg,
+        transparent 0px,
+        transparent 27px,
+        rgba(148, 163, 184, 0.17) 27px,
+        rgba(148, 163, 184, 0.17) 28px
+      );
+    background-position: 0 6px;
+    line-height: 28px;
+  }
+  .dark .tactile-lined-paper {
+    background-color: #12151B;
+    background-image:
+      var(--paper-grain),
+      repeating-linear-gradient(
+        180deg,
+        transparent 0px,
+        transparent 27px,
+        rgba(148, 163, 184, 0.08) 27px,
+        rgba(148, 163, 184, 0.08) 28px
+      );
+    background-position: 0 6px;
+    line-height: 28px;
+  }
+
+  /* Luminous Modern Gradient Folder Crown (Inspired by Ref #4) */
+  .luminous-folder-shell {
+    background: linear-gradient(125deg, #FF6A1A 0%, #FF8E2B 46%, #FFBE3D 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      0 18px 42px -14px rgba(249, 104, 21, 0.28),
+      0 6px 18px -6px rgba(15, 23, 42, 0.12);
+  }
+  .dark .luminous-folder-shell {
+    background: linear-gradient(125deg, #272B36 0%, #2F231E 52%, #472816 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 164, 92, 0.25),
+      0 22px 52px -14px rgba(0, 0, 0, 0.8),
+      0 0 36px -12px rgba(255, 116, 38, 0.22);
+  }
+
+  /* Atmospheric Time-of-Day Gradient Accents */
+  .grad-morning {
+    background: linear-gradient(115deg, #FF7E47 0%, #FFA84C 52%, #FFD66B 100%);
+  }
+  .grad-midday {
+    background: linear-gradient(115deg, #2B7FFF 0%, #4EA4FF 55%, #7FD0FF 100%);
+  }
+  .grad-golden {
+    background: linear-gradient(115deg, #F04E23 0%, #FF7B29 50%, #FFB838 100%);
+  }
+  .grad-evening {
+    background: linear-gradient(115deg, #434BE8 0%, #6B52E8 52%, #A66BFF 100%);
+  }
+  .grad-night {
+    background: linear-gradient(115deg, #141B2D 0%, #212E4D 55%, #344770 100%);
+  }
+  .grad-flexible {
+    background: linear-gradient(115deg, #4B5563 0%, #64748B 55%, #94A3B8 100%);
+  }
+
+  /* Machined Recessed Track / Housing (Inspired by Ref #2 & #3) */
+  .tactile-well {
+    background: linear-gradient(180deg, #DDE1E9 0%, #E7EBF1 100%);
+    border: 1px solid #C9D0DC;
+    box-shadow:
+      inset 0 2px 4px rgba(15, 23, 42, 0.10),
+      inset 0 1px 1px rgba(15, 23, 42, 0.08),
+      0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+  .dark .tactile-well {
+    background: linear-gradient(180deg, #090B0E 0%, #0E1015 100%);
+    border: 1px solid #222731;
+    box-shadow:
+      inset 0 2px 6px rgba(0, 0, 0, 0.85),
+      inset 0 1px 1px rgba(0, 0, 0, 0.65),
+      0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  /* Recessed Crisp Input */
+  .tactile-input {
+    background: linear-gradient(180deg, #F4F6FA 0%, #FFFFFF 100%);
+    border: 1px solid #CDD4DF;
+    color: #111318;
+    box-shadow:
+      inset 0 1px 3px rgba(15, 23, 42, 0.07),
+      0 1px 0 rgba(255, 255, 255, 0.95);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .tactile-input:focus {
+    outline: none;
+    border-color: #F96815;
+    box-shadow:
+      inset 0 1px 2px rgba(15, 23, 42, 0.05),
+      0 0 0 3px rgba(249, 104, 21, 0.16);
+  }
+  .dark .tactile-input {
+    background: linear-gradient(180deg, #0D0F14 0%, #12151C 100%);
+    border: 1px solid #282E3A;
+    color: #F3F5F9;
+    box-shadow:
+      inset 0 2px 5px rgba(0, 0, 0, 0.65),
+      0 1px 0 rgba(255, 255, 255, 0.055);
+  }
+  .dark .tactile-input:focus {
+    border-color: #FF7426;
+    box-shadow:
+      inset 0 2px 4px rgba(0, 0, 0, 0.6),
+      0 0 0 3px rgba(255, 116, 38, 0.22);
+  }
+
+  /* Custom Appearance for Native Selects so macOS/iOS Never Show Unstyled Chrome */
+  select.tactile-input {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 2rem;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235B6270' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, #F4F6FA 0%, #FFFFFF 100%);
+    background-repeat: no-repeat, no-repeat;
+    background-position: right 0.65rem center, 0 0;
+    background-size: 13px 13px, 100% 100%;
+  }
+  .dark select.tactile-input {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23949CA9' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, #0D0F14 0%, #12151C 100%);
+  }
+
+  /* Real Sculpted Ceramic/Aluminum Push-Button */
+  .tactile-btn {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F1F3F8 58%, #E7EBF2 100%);
+    border: 1px solid #CBD2DE;
+    color: #1A1E26;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+      0 1px 2px rgba(15, 23, 42, 0.08),
+      0 3px 6px -2px rgba(15, 23, 42, 0.08);
+    transition: transform 80ms ease, box-shadow 140ms ease, background 140ms ease, border-color 140ms ease;
+  }
+  .tactile-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 60%, #EDF0F6 100%);
+    border-color: #B8C2D1;
+    color: #0B0D11;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 2px 4px rgba(15, 23, 42, 0.09),
+      0 5px 10px -3px rgba(15, 23, 42, 0.10);
+  }
+  .tactile-btn:active:not(:disabled) {
+    transform: translateY(1px);
+    background: linear-gradient(180deg, #E4E8F0 0%, #EEF1F7 100%);
+    box-shadow:
+      inset 0 2px 4px rgba(15, 23, 42, 0.14),
+      0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .dark .tactile-btn {
+    background: linear-gradient(180deg, #272C37 0%, #1D212A 62%, #171A22 100%);
+    border: 1px solid #343B4A;
+    color: #EEF1F6;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+      0 1px 2px rgba(0, 0, 0, 0.55),
+      0 4px 10px -2px rgba(0, 0, 0, 0.5);
+  }
+  .dark .tactile-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, #303644 0%, #232833 65%, #1B1F28 100%);
+    border-color: #454E61;
+    color: #FFFFFF;
+  }
+  .dark .tactile-btn:active:not(:disabled) {
+    transform: translateY(1px);
+    background: linear-gradient(180deg, #14171E 0%, #1B1F28 100%);
+    box-shadow:
+      inset 0 2px 5px rgba(0, 0, 0, 0.72),
+      0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  /* Backlit Luminous Ember Primary Push-Button (Inspired by Ref #2 & #3) */
+  .tactile-btn-primary {
+    background: linear-gradient(180deg, #FF8333 0%, #F45E14 55%, #D94808 100%);
+    border: 1px solid #C03E06;
+    color: #FFFFFF;
+    text-shadow: 0 1px 1px rgba(90, 22, 0, 0.35);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 232, 204, 0.65),
+      inset 0 -1px 0 rgba(110, 28, 0, 0.35),
+      0 2px 4px rgba(217, 72, 8, 0.32),
+      0 8px 20px -4px rgba(244, 94, 20, 0.42);
+    transition: transform 80ms ease, box-shadow 150ms ease, filter 150ms ease;
+  }
+  .tactile-btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #FF9044 0%, #FA671C 55%, #E04D0B 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 240, 218, 0.75),
+      inset 0 -1px 0 rgba(110, 28, 0, 0.3),
+      0 3px 6px rgba(217, 72, 8, 0.36),
+      0 10px 26px -4px rgba(255, 110, 32, 0.55);
+  }
+  .tactile-btn-primary:active:not(:disabled) {
+    transform: translateY(1px);
+    background: linear-gradient(180deg, #D94808 0%, #EC5B12 100%);
+    box-shadow:
+      inset 0 2px 5px rgba(95, 24, 0, 0.45),
+      0 1px 2px rgba(244, 94, 20, 0.28);
+  }
+
+  /* Glossy-Matte Obsidian Ink Button (High-Contrast Secondary Emphasis) */
+  .tactile-btn-ink {
+    background: linear-gradient(180deg, #282D38 0%, #14171F 100%);
+    border: 1px solid #0C0E13;
+    color: #FFFFFF;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+      0 2px 5px rgba(15, 23, 42, 0.25),
+      0 6px 14px -4px rgba(15, 23, 42, 0.22);
+    transition: transform 80ms ease, box-shadow 140ms ease, background 140ms ease;
+  }
+  .tactile-btn-ink:hover:not(:disabled) {
+    background: linear-gradient(180deg, #323846 0%, #1B1F2A 100%);
+  }
+  .tactile-btn-ink:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+  }
+  .dark .tactile-btn-ink {
+    background: linear-gradient(180deg, #FFFFFF 0%, #E4E8F0 100%);
+    border: 1px solid #C3CBD8;
+    color: #111318;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -1px 0 rgba(15, 23, 42, 0.12),
+      0 3px 10px rgba(0, 0, 0, 0.55);
+  }
+  .dark .tactile-btn-ink:hover:not(:disabled) {
+    background: linear-gradient(180deg, #FFFFFF 0%, #EDF0F6 100%);
+  }
+
+  /* Active Segment Cap with Subtle Backlit Indicator (Inspired by Ref #2 & #3) */
+  .tactile-segment-active {
+    position: relative;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F2F4F8 100%);
+    color: #111318;
+    border: 1px solid #C8D0DC;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 1px 3px rgba(15, 23, 42, 0.10),
+      0 3px 8px -2px rgba(15, 23, 42, 0.08);
+  }
+  .dark .tactile-segment-active {
+    position: relative;
+    background: linear-gradient(180deg, #2D3340 0%, #202530 100%);
+    color: #FFFFFF;
+    border: 1px solid #424B5E;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 2px 6px rgba(0, 0, 0, 0.65),
+      0 0 14px -4px rgba(255, 116, 38, 0.25);
+  }
+
+  /* Crisp Paper / Hardware Hairline Divider */
+  .tactile-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(148, 163, 184, 0.35) 12%, rgba(148, 163, 184, 0.35) 88%, transparent 100%);
+  }
+  .dark .tactile-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.09) 12%, rgba(255, 255, 255, 0.09) 88%, transparent 100%);
+  }
+
+  /* Circular Mechanical Check Button (Inspired by Ref #4 + Backlit Dark Mode Ref #3) */
+  .tactile-check {
+    background: linear-gradient(180deg, #EEF1F6 0%, #FFFFFF 100%);
+    border: 1.5px solid #BFC7D5;
+    box-shadow:
+      inset 0 1px 3px rgba(15, 23, 42, 0.10),
+      0 1px 0 rgba(255, 255, 255, 0.95);
+    transition: all 140ms ease;
+  }
+  .tactile-check:hover {
+    border-color: #8893A7;
+  }
+  .dark .tactile-check {
+    background: linear-gradient(180deg, #0C0E12 0%, #14171E 100%);
+    border: 1.5px solid #343B4A;
+    box-shadow:
+      inset 0 2px 4px rgba(0, 0, 0, 0.75),
+      0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .dark .tactile-check:hover {
+    border-color: #525D73;
+  }
+  .tactile-check-checked {
+    background: linear-gradient(180deg, #272B35 0%, #111318 100%);
+    border: 1.5px solid #0B0D11;
+    color: #FFFFFF;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.25),
+      0 2px 6px rgba(17, 19, 24, 0.28);
+  }
+  .dark .tactile-check-checked {
+    background: linear-gradient(180deg, #FF8333 0%, #E5520D 100%);
+    border: 1.5px solid #FF9A52;
+    color: #FFFFFF;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 232, 204, 0.65),
+      0 0 14px rgba(255, 110, 32, 0.55);
+  }
+
+  /* Dimpled Frosted Glass Toggle Switch (Directly inspired by Ref #2!) */
+  .dimple-grid {
+    background-image: radial-gradient(circle, rgba(255, 255, 255, 0.55) 1px, rgba(0, 0, 0, 0.22) 1.5px, transparent 2px);
+    background-size: 5px 5px;
+  }
+
+  /* Scrollbars */
   .custom-scrollbar::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
+    width: 6px;
+    height: 6px;
   }
   .custom-scrollbar::-webkit-scrollbar-track {
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #CBD5E1;
-    border-radius: 4px;
+    background: #C5CCD8;
+    border-radius: 6px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #94A3B8;
+    background: #9FA8B8;
   }
   .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #333;
+    background: #2C3240;
   }
   .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #555;
+    background: #424B5E;
   }
 
+  /* === PDF EXPORT OVERRIDES === */
   .board-page {
     page-break-after: always;
   }
-  
+
+  .is-exporting {
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+
   .is-exporting .hide-in-export {
     display: none !important;
   }
-  
+
   .is-exporting [contenteditable] {
     border-color: transparent !important;
   }
-  
+
   .is-exporting input:placeholder-shown,
   .is-exporting textarea:placeholder-shown {
     opacity: 0 !important;
@@ -94,7 +561,15 @@
 
   .light-export.board-page {
     background-color: #ffffff !important;
+    background-image: none !important;
     border-color: #e2e8f0 !important;
+  }
+  .light-export .tactile-panel,
+  .light-export .tactile-paper,
+  .light-export .tactile-paper-sheet,
+  .light-export .tactile-well {
+    background-image: none !important;
+    box-shadow: none !important;
   }
   .light-export [class*="bg-[#1E1E1E]"] {
     background-color: #f8fafc !important;
@@ -114,7 +589,7 @@
   .light-export [class*="bg-[#2A2A2A]"] {
     background-color: #cbd5e1 !important;
   }
-  
+
   .light-export [class*="text-white"] {
     color: #0f172a !important;
   }
@@ -128,9 +603,7 @@
   .light-export [class*="text-[#888]"] {
     color: #475569 !important;
   }
-  .light-export [class*="text-[#666]"] {
-    color: #64748b !important;
-  }
+  .light-export [class*="text-[#666]"],
   .light-export [class*="text-[#555]"] {
     color: #64748b !important;
   }
@@ -140,22 +613,18 @@
   .light-export .text-blue-400 {
     color: #2563eb !important;
   }
-  
   .light-export [class*="border-[#"] {
     border-color: #e2e8f0 !important;
   }
-  
   .light-export [class*="decoration-[#444]"] {
     text-decoration-color: #cbd5e1 !important;
   }
-  
-  .light-export input, 
-  .light-export textarea, 
+  .light-export input,
+  .light-export textarea,
   .light-export select {
     color: #0f172a !important;
   }
-  
-  .light-export input::placeholder, 
+  .light-export input::placeholder,
   .light-export textarea::placeholder {
     color: #94a3b8 !important;
   }

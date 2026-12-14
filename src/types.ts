@@ -15,21 +15,54 @@ export interface Shot {
   metadata: ShotMetadata;
 }
 
-export interface BookSettings {
-  headlineFont: string;
-  bodyFont: string;
-  paddingTop: number;
-  paddingBottom: number;
-  textPaddingCenterPercent: number;
-  textPaddingEdgePercent: number;
-  headlineMargin: number;
-  headlineSize: number;
-  bodySize: number;
+export type TimeOfDay = 'morning' | 'midday' | 'golden-hour' | 'evening' | 'night' | 'flexible';
+
+export type FootageType = 'a-roll' | 'b-roll' | 'interview' | 'nat-sound' | 'archival' | 'establishing';
+
+export type ShotPriority = 'must-have' | 'recommended' | 'nice-to-have';
+
+export interface DocumentaryShot {
+  id: string;
+  shotNumber: string;
+  scene: string;
+  sceneOrder: number;
+  location: string;
+  timeOfDay: TimeOfDay;
+  timeOfDayReason: string;
+  footageType: FootageType;
+  shotSize: ShotType;
+  focalLength: string;
+  cameraMovement: string;
+  description: string;
+  audioNotes: string;
+  lightingNotes: string;
+  equipment: string[];
+  priority: ShotPriority;
+  estimatedMinutes: number;
+  scriptExcerpt: string;
+  completed: boolean;
+}
+
+export interface GearCategory {
+  category: string;
+  items: string[];
+}
+
+export interface ShotListStateData {
+  script: string;
+  title: string;
+  summary: string;
+  detectedLanguage: string;
+  shots: DocumentaryShot[];
+  gearChecklist: GearCategory[];
+  checkedGear: Record<string, boolean>;
+  productionTips: string[];
+  lastGeneratedAt: string | null;
 }
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-export type ViewMode = 'storyboard' | 'book';
+export type ViewMode = 'shotlist' | 'storyboard';
 
 export interface StoryboardState {
   projectName: string;
@@ -43,8 +76,7 @@ export interface StoryboardState {
   globalTextColor: string;
   globalFontSize: string;
   shots: Shot[];
+  shotList: ShotListStateData;
   currentView: ViewMode;
-  bookSettings: BookSettings;
-  bookLayouts: Record<string, 'image-left' | 'text-left'>;
   theme: ThemeMode;
 }

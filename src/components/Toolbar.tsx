@@ -1,20 +1,49 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useStore, isStoryboardUntouched } from '../store';
-import { Undo2, Redo2, Trash2, Download, Upload, FileDown, Moon, Sun, AlertTriangle, Settings, Settings2, X, Type, Play, Menu, File, Plus, Info, LayoutTemplate, BookOpen, ArrowLeft, ChevronRight, Keyboard, FileJson, CheckCircle2, RefreshCw, ExternalLink, FileText, Copy, Check } from 'lucide-react';
+import {
+  Undo2,
+  Redo2,
+  Download,
+  Upload,
+  FileDown,
+  Moon,
+  Sun,
+  AlertTriangle,
+  Settings,
+  X,
+  Play,
+  Menu,
+  File,
+  Plus,
+  Info,
+  LayoutTemplate,
+  ArrowLeft,
+  ChevronRight,
+  Keyboard,
+  FileJson,
+  CheckCircle2,
+  RefreshCw,
+  ExternalLink,
+  FileText,
+  Copy,
+  Check,
+  ListChecks,
+} from 'lucide-react';
 import { format } from 'date-fns';
-import { exportPdf, exportBookPdf } from '../lib/export';
+import { exportPdf } from '../lib/export';
+import { exportShotListPdf } from '../lib/shotListExport';
 import { forceLatestUpdate } from '../lib/pwa';
 import { parseScriptToStoryboardState, GEMINI_SCRIPT_PROMPT } from '../lib/scriptImport';
 import { PreviewMode } from './PreviewMode';
-import { PreviewBookMode } from './PreviewBookMode';
+import { BacklitToggleSwitch } from './TactileControls';
 import { motion, AnimatePresence } from 'motion/react';
 
 export function Toolbar() {
-  const { undo, redo, past, future, clearState, importState, projectName, projectVersion } = useStore();
+  const { undo, redo, past, future, clearState, importState, projectVersion } = useStore();
   const state = useStore();
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [exportProgress, setExportProgress] = useState<{current: number, total: number} | null>(null);
+  const [exportProgress, setExportProgress] = useState<{ current: number; total: number } | null>(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isScriptImportModalOpen, setIsScriptImportModalOpen] = useState(false);
@@ -30,20 +59,32 @@ export function Toolbar() {
   const [isUpdatingApp, setIsUpdatingApp] = useState(false);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [isPreviewBookOpen, setIsPreviewBookOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [sidebarView, setSidebarView] = useState<'main' | 'settings' | 'storyboard-settings' | 'book-settings' | 'app-info'>('main');
+  const [sidebarView, setSidebarView] = useState<'main' | 'storyboard-settings' | 'app-info'>('main');
   const [isFileMenuOpen, setIsFileMenuOpen] = useState(false);
   const [previewStartIndex, setPreviewStartIndex] = useState(0);
   const [isShortcutModalOpen, setIsShortcutModalOpen] = useState(false);
   const [showOnboardingTooltip, setShowOnboardingTooltip] = useState(() => {
     return localStorage.getItem('smostory_onboarding_dismissed') !== 'true';
   });
+  const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  const isDarkActive = state.theme === 'dark' || (state.theme === 'system' && systemPrefersDark);
 
   const dismissOnboarding = () => {
     localStorage.setItem('smostory_onboarding_dismissed', 'true');
     setShowOnboardingTooltip(false);
   };
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scriptFileInputRef = useRef<HTMLInputElement>(null);
   const fileMenuRef = useRef<HTMLDivElement>(null);
@@ -74,19 +115,20 @@ export function Toolbar() {
   const handlePreviewClick = useCallback(() => {
     const pages = document.querySelectorAll('.board-page');
     let visiblePageIndex = 0;
-    
+
     for (let i = 0; i < pages.length; i++) {
       const rect = pages[i].getBoundingClientRect();
-      // If the top of the page is within the top half of the screen, or it spans across the middle
-      if ((rect.top >= -rect.height / 2 && rect.top < window.innerHeight / 2) || 
-          (rect.top < 0 && rect.bottom > window.innerHeight / 2)) {
+      if (
+        (rect.top >= -rect.height / 2 && rect.top < window.innerHeight / 2) ||
+        (rect.top < 0 && rect.bottom > window.innerHeight / 2)
+      ) {
         visiblePageIndex = i;
         break;
       }
     }
-    
+
     const currentShots = useStore.getState().shots;
-    setPreviewStartIndex(Math.min(visiblePageIndex * 8, currentShots.length - 1));
+    setPreviewStartIndex(Math.min(visiblePageIndex * 8, Math.max(0, currentShots.length - 1)));
     setIsPreviewOpen(true);
   }, []);
 
@@ -102,9 +144,8 @@ export function Toolbar() {
       globalFontFamily: current.globalFontFamily,
       globalTextColor: current.globalTextColor,
       globalFontSize: current.globalFontSize,
-      bookSettings: current.bookSettings,
-      bookLayouts: current.bookLayouts,
       shots: current.shots,
+      shotList: current.shotList,
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -116,19 +157,29 @@ export function Toolbar() {
     URL.revokeObjectURL(url);
   }, []);
 
-  const handleExportBookPdf = useCallback(async () => {
-    if (isExportingRef.current) return;
-    isExportingRef.current = true;
-    setExportProgress({ current: 0, total: 0 });
-    try {
-      await exportBookPdf(useStore.getState().projectName, (current, total) => {
-        setExportProgress({ current, total });
-      });
-    } finally {
-      setExportProgress(null);
-      isExportingRef.current = false;
+  const handleExportShotListPdfShortcut = useCallback(() => {
+    const current = useStore.getState();
+    const list = current.shotList;
+    if (!list || !list.shots || list.shots.length === 0) {
+      showToast('Generate or add shots to the Shot List first.', 'error');
+      return;
     }
-  }, []);
+    const byScene = new Map<string, typeof list.shots>();
+    list.shots.forEach((s) => {
+      const key = s.scene || 'Scene 1';
+      const arr = byScene.get(key) || [];
+      arr.push(s);
+      byScene.set(key, arr);
+    });
+    const groups = Array.from(byScene.entries()).map(([label, shots]) => ({
+      key: label,
+      label,
+      subtitle: `${shots.filter((s) => s.completed).length}/${shots.length} captured`,
+      shots,
+    }));
+    exportShotListPdf(list.title || current.projectName, list.summary, groups, 'scene', list.gearChecklist);
+    showToast('Exported Shot List PDF.', 'success');
+  }, [showToast]);
 
   const importRawText = useCallback(
     (rawText: string, source: 'global' | 'import-modal' | 'script-modal') => {
@@ -221,8 +272,8 @@ export function Toolbar() {
         setIsFileMenuOpen(false);
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   useEffect(() => {
@@ -242,8 +293,8 @@ export function Toolbar() {
         if (isExportingRef.current) return;
         setIsFileMenuOpen(false);
         setIsMobileMenuOpen(false);
-        if (current.currentView === 'book') {
-          handleExportBookPdf();
+        if (current.currentView === 'shotlist') {
+          handleExportShotListPdfShortcut();
         } else {
           setIsExportModalOpen(true);
         }
@@ -252,15 +303,13 @@ export function Toolbar() {
 
       if (e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'v' && !isInput) {
         e.preventDefault();
-        current.setCurrentView(current.currentView === 'storyboard' ? 'book' : 'storyboard');
+        current.setCurrentView(current.currentView === 'shotlist' ? 'storyboard' : 'shotlist');
       }
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
         if (current.currentView === 'storyboard') {
+          e.preventDefault();
           handlePreviewClick();
-        } else {
-          setIsPreviewBookOpen(true);
         }
       }
 
@@ -276,18 +325,17 @@ export function Toolbar() {
         setIsImportModalOpen(false);
         setIsScriptImportModalOpen(false);
         setIsPreviewOpen(false);
-        setIsPreviewBookOpen(false);
       }
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true });
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
-  }, [handleExportJson, handleExportBookPdf, handlePreviewClick]);
+  }, [handleExportJson, handleExportShotListPdfShortcut, handlePreviewClick]);
 
   useEffect(() => {
     const isNonImageFileDrag = (dt: DataTransfer | null): boolean => {
       if (!dt || !dt.types?.includes('Files')) return false;
       const items = Array.from(dt.items || []);
-      if (items.length > 0 && items.every(item => item.kind === 'file' && item.type.startsWith('image/'))) {
+      if (items.length > 0 && items.every((item) => item.kind === 'file' && item.type.startsWith('image/'))) {
         return false;
       }
       return true;
@@ -376,32 +424,41 @@ export function Toolbar() {
       await exportPdf(useStore.getState().projectName, lightMode, (current, total) => {
         setExportProgress({ current, total });
       });
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to export Storyboard PDF.', 'error');
     } finally {
       setExportProgress(null);
       isExportingRef.current = false;
     }
   };
 
+  const toggleQuickTheme = () => {
+    state.setTheme(isDarkActive ? 'light' : 'dark');
+  };
+
   return (
     <>
-      <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-bg-sidebar relative z-[90] shrink-0">
-        <div className="flex items-center gap-4 sm:gap-6">
+      <header className="tactile-bar flex items-center justify-between gap-3 px-3 sm:px-5 py-2.5 border-b relative z-[90] shrink-0">
+        {/* Left: File + Preview */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <div className="relative" ref={fileMenuRef}>
-            <button 
+            <button
               onClick={() => setIsFileMenuOpen(!isFileMenuOpen)}
-              className={`flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-xs border ${isFileMenuOpen ? 'bg-slate-200 text-slate-950 border-slate-300 dark:bg-[#222] dark:text-white dark:border-[#444]' : 'bg-slate-100 text-slate-800 hover:bg-slate-200/80 hover:text-slate-950 border-slate-200 dark:bg-[#181818] dark:text-[#E0E0E0] dark:hover:bg-[#222] dark:hover:text-white dark:border-[#333]'}`}
+              className={`flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-xl cursor-pointer whitespace-nowrap ${
+                isFileMenuOpen ? 'tactile-btn-ink' : 'tactile-btn'
+              }`}
             >
-              <File size={16} />
+              <File size={15} />
               <span>File</span>
             </button>
             {isFileMenuOpen && (
-              <div className="absolute top-full left-0 mt-2 w-72 bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-md shadow-xl dark:shadow-2xl py-2 z-[110]">
+              <div className="tactile-panel absolute top-full left-0 mt-2 w-72 rounded-2xl py-1.5 z-[110]">
                 <button
                   onClick={handleNewProjectClick}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex items-center gap-3"
+                  className="w-full text-left px-4 py-2.5 text-sm text-[#1A1E26] dark:text-[#EEF1F6] hover:bg-slate-900/5 dark:hover:bg-white/5 flex items-center gap-3 cursor-pointer transition-colors"
                 >
-                  <Plus size={18} className="text-slate-500 dark:text-[#AAA]" />
-                  <span>New</span>
+                  <Plus size={16} className="text-[#5B6270] dark:text-[#949CA9]" />
+                  <span>New Project</span>
                 </button>
                 <button
                   onClick={() => {
@@ -409,13 +466,13 @@ export function Toolbar() {
                     setImportError(null);
                     setIsImportModalOpen(true);
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
+                  className="w-full text-left px-4 py-2.5 text-sm text-[#1A1E26] dark:text-[#EEF1F6] hover:bg-slate-900/5 dark:hover:bg-white/5 flex justify-between items-center cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <Upload size={18} className="text-slate-500 dark:text-[#AAA]" />
-                    <span>Import</span>
+                    <Upload size={16} className="text-[#5B6270] dark:text-[#949CA9]" />
+                    <span>Import Project</span>
                   </div>
-                  <span className="text-slate-400 dark:text-[#666] text-[11px]">Drop .json</span>
+                  <span className="text-[#848C9B] dark:text-[#69717E] text-[11px] font-mono">Drop .json</span>
                 </button>
                 <button
                   onClick={() => {
@@ -423,130 +480,157 @@ export function Toolbar() {
                     setScriptImportError(null);
                     setIsScriptImportModalOpen(true);
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
+                  className="w-full text-left px-4 py-2.5 text-sm text-[#1A1E26] dark:text-[#EEF1F6] hover:bg-slate-900/5 dark:hover:bg-white/5 flex justify-between items-center cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <FileText size={18} className="text-slate-500 dark:text-[#AAA]" />
+                    <FileText size={16} className="text-[#5B6270] dark:text-[#949CA9]" />
                     <span>Script Import</span>
                   </div>
-                  <span className="text-slate-400 dark:text-[#666] text-[11px]">JSON / CSV</span>
+                  <span className="text-[#848C9B] dark:text-[#69717E] text-[11px] font-mono">JSON / CSV</span>
                 </button>
                 <button
                   onClick={() => {
                     setIsFileMenuOpen(false);
                     handleExportJson();
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
+                  className="w-full text-left px-4 py-2.5 text-sm text-[#1A1E26] dark:text-[#EEF1F6] hover:bg-slate-900/5 dark:hover:bg-white/5 flex justify-between items-center cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <Download size={18} className="text-slate-500 dark:text-[#AAA]" />
-                    <span>Save & Download</span>
+                    <Download size={16} className="text-[#5B6270] dark:text-[#949CA9]" />
+                    <span>Save &amp; Download</span>
                   </div>
-                  <span className="text-slate-400 dark:text-[#666] text-xs">⌘S</span>
+                  <span className="text-[#848C9B] dark:text-[#69717E] text-xs font-mono">⌘S</span>
                 </button>
-                <div className="h-[1px] bg-slate-200 dark:bg-[#333] my-2 mx-2" />
+                <div className="tactile-divider my-1.5 mx-3" />
                 <button
                   onClick={() => {
                     setIsFileMenuOpen(false);
-                    setIsExportModalOpen(true);
+                    handleExportShotListPdfShortcut();
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
+                  className="w-full text-left px-4 py-2.5 text-sm text-[#1A1E26] dark:text-[#EEF1F6] hover:bg-slate-900/5 dark:hover:bg-white/5 flex justify-between items-center cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <FileDown size={18} className="text-slate-500 dark:text-[#AAA]" />
-                    <span>Export Storyboard as PDF</span>
+                    <ListChecks size={16} className="text-[#5B6270] dark:text-[#949CA9]" />
+                    <span>Export Shot List PDF</span>
                   </div>
-                  {state.currentView === 'storyboard' && (
-                    <span className="text-slate-400 dark:text-[#666] text-xs">⌘E</span>
+                  {state.currentView === 'shotlist' && (
+                    <span className="text-[#848C9B] dark:text-[#69717E] text-xs font-mono">⌘E</span>
                   )}
                 </button>
                 <button
                   onClick={() => {
                     setIsFileMenuOpen(false);
-                    handleExportBookPdf();
+                    setIsExportModalOpen(true);
                   }}
-                  className="w-full text-left px-4 py-3 sm:py-2 text-sm text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white flex justify-between items-center"
+                  className="w-full text-left px-4 py-2.5 text-sm text-[#1A1E26] dark:text-[#EEF1F6] hover:bg-slate-900/5 dark:hover:bg-white/5 flex justify-between items-center cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <FileDown size={18} className="text-slate-500 dark:text-[#AAA]" />
-                    <span>Export Book as PDF</span>
+                    <FileDown size={16} className="text-[#5B6270] dark:text-[#949CA9]" />
+                    <span>Export Storyboard PDF</span>
                   </div>
-                  {state.currentView === 'book' && (
-                    <span className="text-slate-400 dark:text-[#666] text-xs">⌘E</span>
+                  {state.currentView === 'storyboard' && (
+                    <span className="text-[#848C9B] dark:text-[#69717E] text-xs font-mono">⌘E</span>
                   )}
                 </button>
               </div>
             )}
           </div>
 
-          <div className="flex items-center space-x-2">
-            {state.currentView === 'storyboard' && (
-              <button
-                onClick={handlePreviewClick}
-                className="flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-xs border bg-slate-100 text-slate-800 hover:bg-slate-200/80 hover:text-slate-950 border-slate-200 dark:bg-[#181818] dark:text-[#E0E0E0] dark:hover:bg-[#222] dark:hover:text-white dark:border-[#333]"
-                title="Preview"
-              >
-                <Play size={16} />
-                <span>Preview</span>
-              </button>
-            )}
-            {state.currentView === 'book' && (
-              <button
-                onClick={() => {
-                  setIsPreviewBookOpen(true);
-                }}
-                className="flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-md transition-colors shadow-xs border bg-slate-100 text-slate-800 hover:bg-slate-200/80 hover:text-slate-950 border-slate-200 dark:bg-[#181818] dark:text-[#E0E0E0] dark:hover:bg-[#222] dark:hover:text-white dark:border-[#333]"
-                title="Preview"
-              >
-                <BookOpen size={16} />
-                <span>Preview</span>
-              </button>
-            )}
-          </div>
+          {state.currentView === 'storyboard' && (
+            <button
+              onClick={handlePreviewClick}
+              className="tactile-btn flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-xl cursor-pointer whitespace-nowrap"
+              title="Preview Storyboard"
+            >
+              <Play size={14} />
+              <span className="hidden sm:inline">Preview</span>
+            </button>
+          )}
         </div>
-        <div className="flex items-center space-x-4">
-          <div className="flex bg-slate-100 dark:bg-[#222] border border-slate-200/80 dark:border-transparent rounded p-1 space-x-1 text-slate-700 dark:text-[#DDD]">
+
+        {/* Center: Tactile Recessed 2-Way Mode Switcher */}
+        <nav
+          aria-label="Workspace View"
+          className="tactile-well p-1 rounded-2xl flex items-center gap-1 shrink-0"
+        >
+          {(
+            [
+              { id: 'shotlist', label: 'Shot List', icon: ListChecks },
+              { id: 'storyboard', label: 'Storyboard', icon: LayoutTemplate },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const active = state.currentView === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => state.setCurrentView(id)}
+                className={`px-3 sm:px-4 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'tactile-segment-active'
+                    : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-[#F3F5F9]'
+                }`}
+              >
+                <Icon size={14} className={active ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''} />
+                <span className="hidden xs:inline sm:inline">{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right: Backlit Frosted Glass Theme Switch + Undo/Redo + Menu */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="hidden sm:flex items-center" title="Switch Light / Dark Surface">
+            <BacklitToggleSwitch
+              checked={isDarkActive}
+              onChange={toggleQuickTheme}
+              onText="DK"
+              offText="LT"
+              ariaLabel="Toggle Light or Dark theme"
+            />
+          </div>
+
+          <div className="tactile-well flex rounded-xl p-0.5 gap-0.5">
             <button
               onClick={undo}
               disabled={past.length === 0}
-              className="p-1.5 text-xs hover:bg-white dark:hover:bg-[#333] hover:text-slate-950 dark:hover:text-white rounded disabled:opacity-35 dark:disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+              className="p-1.5 rounded-lg text-[#334155] dark:text-[#DCE2EC] hover:bg-white/80 dark:hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors flex items-center justify-center cursor-pointer"
               title="Undo"
             >
-              <Undo2 size={16} />
+              <Undo2 size={15} />
             </button>
             <button
               onClick={redo}
               disabled={future.length === 0}
-              className="p-1.5 text-xs hover:bg-white dark:hover:bg-[#333] hover:text-slate-950 dark:hover:text-white rounded disabled:opacity-35 dark:disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+              className="p-1.5 rounded-lg text-[#334155] dark:text-[#DCE2EC] hover:bg-white/80 dark:hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors flex items-center justify-center cursor-pointer"
               title="Redo"
             >
-              <Redo2 size={16} />
+              <Redo2 size={15} />
             </button>
           </div>
 
-          {/* Mobile Menu Toggle (now always visible) */}
           <div className="relative">
-            <button 
+            <button
               onClick={() => {
                 setSidebarView('main');
                 setIsMobileMenuOpen(true);
               }}
-              className="p-2 text-slate-700 dark:text-[#E0E0E0] hover:bg-slate-100 dark:hover:bg-[#222] hover:text-slate-950 dark:hover:text-white rounded transition-colors"
+              className="tactile-btn p-2 rounded-xl cursor-pointer flex items-center justify-center"
+              aria-label="Open Studio Menu"
             >
-              <Menu size={20} />
+              <Menu size={17} />
             </button>
             {showOnboardingTooltip && (
-              <div className="absolute top-[calc(100%+14px)] right-0 w-[280px] bg-tooltip-bg rounded-lg shadow-2xl ring-1 ring-black/10 dark:ring-0 p-5 z-[95] animate-in fade-in zoom-in-95 duration-200">
-                <div className="absolute -top-[7px] right-[10px] w-3.5 h-3.5 bg-tooltip-bg rotate-45 border-l border-t border-black/10 dark:border-transparent"></div>
-                <h3 className="text-tooltip-text font-bold mb-3 relative z-10 text-[15px]">Switch views here</h3>
-                <p className="text-tooltip-text/80 text-[13px] leading-relaxed mb-5 relative z-10 font-medium">
-                  Switch the Layouts, adjust text styles in settings, or check out the shortcuts
+              <div className="tactile-panel absolute top-[calc(100%+14px)] right-0 w-[280px] rounded-2xl p-5 z-[95] animate-in fade-in zoom-in-95 duration-200">
+                <h3 className="text-[#111318] dark:text-[#F3F5F9] font-bold mb-2 text-[15px]">Studio Menu</h3>
+                <p className="text-[#5B6270] dark:text-[#949CA9] text-[13px] leading-relaxed mb-4">
+                  Switch between Shot List and Storyboard views, adjust themes &amp; typography, or check shortcuts.
                 </p>
                 <button
                   onClick={dismissOnboarding}
-                  className="w-full py-2.5 bg-black/10 hover:bg-black/20 text-tooltip-text font-bold text-[13px] rounded transition-colors relative z-10"
+                  className="tactile-btn-primary w-full py-2 font-semibold text-xs rounded-xl cursor-pointer"
                 >
-                  Ok, thanks
+                  Got it
                 </button>
               </div>
             )}
@@ -554,12 +638,12 @@ export function Toolbar() {
         </div>
       </header>
 
-      <input 
+      <input
         ref={fileInputRef}
-        type="file" 
-        accept=".json,.csv,application/json,text/csv" 
-        className="hidden" 
-        onChange={handleImportJson} 
+        type="file"
+        accept=".json,.csv,application/json,text/csv"
+        className="hidden"
+        onChange={handleImportJson}
       />
       <input
         ref={scriptFileInputRef}
@@ -569,194 +653,227 @@ export function Toolbar() {
         onChange={handleScriptFileChange}
       />
 
-      {/* Mobile Menu Overlay */}
+      {/* Tactile Slide-Out Sidebar */}
       <AnimatePresence>
         {isMobileMenuOpen && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[100] flex justify-end bg-black/15 dark:bg-black/40"
+            className="fixed inset-0 z-[100] flex justify-end bg-slate-950/30 dark:bg-black/60 backdrop-blur-[3px]"
             onClick={() => setIsMobileMenuOpen(false)}
           >
-            <motion.div 
-              initial={{ x: "100%" }}
+            <motion.div
+              initial={{ x: '100%' }}
               animate={{ x: 0 }}
-              exit={{ x: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="w-[280px] bg-bg-sidebar h-full shadow-[-10px_0_30px_rgba(15,23,42,0.12)] dark:shadow-[-10px_0_30px_rgba(0,0,0,0.5)] border-l border-border text-text-secondary flex flex-col pt-6"
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 240 }}
+              className="tactile-panel w-[296px] h-full border-y-0 border-r-0 rounded-none flex flex-col pt-5"
               onClick={(e) => e.stopPropagation()}
-              style={{ fontFamily: "'Pliant', sans-serif" }}
             >
               {sidebarView === 'main' && (
                 <>
-                  <div className="px-6 pb-3 pt-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-white p-0.5 shadow-sm ring-1 ring-slate-200/90 dark:ring-white/15 shrink-0 overflow-hidden">
-                        <img src="/pwa-192x192.png" alt="Storyboarder" className="w-full h-full object-contain rounded-md" />
+                  <div className="px-6 pb-4 pt-1 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-white p-0.5 shadow-sm ring-1 ring-slate-900/10 dark:ring-white/15 shrink-0 overflow-hidden">
+                        <img
+                          src="/pwa-192x192.png"
+                          alt="Storyboarder"
+                          className="w-full h-full object-contain rounded-lg"
+                        />
                       </div>
                       <div className="flex flex-col leading-none">
-                        <span className="text-[9px] font-bold tracking-[0.2em] uppercase text-slate-400 dark:text-[#777]">SMOSTORY</span>
-                        <span className="text-[14px] font-bold tracking-tight text-slate-900 dark:text-white mt-0.5">Storyboarder</span>
+                        <span className="text-[10px] font-mono font-semibold tracking-[0.18em] text-[#7B8494] dark:text-[#7E8799]">
+                          SMOSTORY
+                        </span>
+                        <span className="text-[15px] font-bold tracking-tight text-[#111318] dark:text-[#F3F5F9] mt-0.5">
+                          Storyboarder
+                        </span>
                       </div>
                     </div>
+                    <button
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className="tactile-btn p-1.5 rounded-xl cursor-pointer"
+                    >
+                      <X size={15} />
+                    </button>
                   </div>
-                  <div className="flex flex-col py-2">
+
+                  <div className="tactile-divider mx-5 mb-2" />
+
+                  <div className="flex flex-col px-3 py-1 gap-1">
+                    <button
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        state.setCurrentView('shotlist');
+                      }}
+                      className={`flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all w-full text-left cursor-pointer ${
+                        state.currentView === 'shotlist'
+                          ? 'tactile-segment-active'
+                          : 'text-[#475569] dark:text-[#A3ACB9] hover:bg-slate-900/5 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <ListChecks
+                        size={18}
+                        className={state.currentView === 'shotlist' ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''}
+                      />
+                      <span>Documentary Shot List</span>
+                    </button>
                     <button
                       onClick={() => {
                         setIsMobileMenuOpen(false);
                         state.setCurrentView('storyboard');
                       }}
-                      className={`flex items-center gap-4 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left ${state.currentView === 'storyboard' ? 'text-slate-950 bg-slate-100 font-semibold dark:font-normal dark:text-white dark:bg-[#1A1D24]' : ''}`}
+                      className={`flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all w-full text-left cursor-pointer ${
+                        state.currentView === 'storyboard'
+                          ? 'tactile-segment-active'
+                          : 'text-[#475569] dark:text-[#A3ACB9] hover:bg-slate-900/5 dark:hover:bg-white/5'
+                      }`}
                     >
-                      <LayoutTemplate size={20} className="stroke-[1.5]" />
+                      <LayoutTemplate
+                        size={18}
+                        className={state.currentView === 'storyboard' ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''}
+                      />
                       <span>Storyboard</span>
                     </button>
+
+                    <div className="tactile-divider my-2 mx-2" />
+
                     <button
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        state.setCurrentView('book');
-                      }}
-                      className={`flex items-center gap-4 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left ${state.currentView === 'book' ? 'text-slate-950 bg-slate-100 font-semibold dark:font-normal dark:text-white dark:bg-[#1A1D24]' : ''}`}
+                      onClick={() => setSidebarView('storyboard-settings')}
+                      className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-[#475569] dark:text-[#A3ACB9] hover:bg-slate-900/5 dark:hover:bg-white/5 transition-colors w-full text-left cursor-pointer"
                     >
-                      <BookOpen size={20} className="stroke-[1.5]" />
-                      <span>Book edit</span>
-                    </button>
-                    <button
-                      onClick={() => setSidebarView('settings')}
-                      className="flex items-center gap-4 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left"
-                    >
-                      <Settings size={20} className="stroke-[1.5]" />
-                      <span>Settings</span>
+                      <div className="flex items-center gap-3.5">
+                        <Settings size={18} />
+                        <span>Storyboard Settings</span>
+                      </div>
+                      <ChevronRight size={16} className="opacity-60" />
                     </button>
                     <button
                       onClick={() => setSidebarView('app-info')}
-                      className="flex items-center gap-4 px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left"
+                      className="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium text-[#475569] dark:text-[#A3ACB9] hover:bg-slate-900/5 dark:hover:bg-white/5 transition-colors w-full text-left cursor-pointer"
                     >
-                      <Info size={20} className="stroke-[1.5]" />
-                      <span>App Info</span>
-                    </button>
-                  </div>
-                  <div className="mt-auto flex flex-col py-2 border-t border-slate-200 dark:border-[#1F2228]">
-                    <div className="px-6 py-4 border-b border-slate-200 dark:border-[#1F2228]">
-                      <span className="text-[11px] font-semibold tracking-wider uppercase mb-3 block text-slate-400 dark:text-[#666]">Theme</span>
-                      <div className="flex bg-slate-100 dark:bg-[#1A1D24] border border-slate-200/70 dark:border-transparent p-1 rounded-md">
-                        <button
-                          onClick={() => state.setTheme('light')}
-                          className={`flex-1 flex justify-center items-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'light' ? 'bg-white text-slate-950 shadow-sm dark:bg-[#333] dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-[#888] dark:hover:text-[#CCC]'}`}
-                        >
-                          <Sun size={14} className="mr-1.5 inline-block" /> Light
-                        </button>
-                        <button
-                          onClick={() => state.setTheme('dark')}
-                          className={`flex-1 flex justify-center items-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'dark' ? 'bg-white text-slate-950 shadow-sm dark:bg-[#333] dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-[#888] dark:hover:text-[#CCC]'}`}
-                        >
-                          <Moon size={14} className="mr-1.5 inline-block" /> Dark
-                        </button>
-                        <button
-                          onClick={() => state.setTheme('system')}
-                          className={`flex-1 flex justify-center items-center py-1.5 rounded text-[13px] font-medium transition-colors ${state.theme === 'system' ? 'bg-white text-slate-950 shadow-sm dark:bg-[#333] dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-[#888] dark:hover:text-[#CCC]'}`}
-                        >
-                          Auto
-                        </button>
+                      <div className="flex items-center gap-3.5">
+                        <Info size={18} />
+                        <span>App Info</span>
                       </div>
-                    </div>
-                    <button
-                      onClick={() => setIsShortcutModalOpen(true)}
-                      className="flex items-center gap-3 px-6 py-3.5 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white transition-colors w-full text-left"
-                    >
-                      <Keyboard size={18} className="stroke-[1.5]" />
-                      <span className="text-[11px] font-semibold tracking-wider uppercase">Keyboard Shortcuts</span>
-                    </button>
-                    <button
-                      onClick={handleForceLatestUpdate}
-                      disabled={isUpdatingApp}
-                      className="flex items-center gap-3 px-6 py-3.5 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white transition-colors w-full text-left disabled:opacity-60"
-                      title="Clear cached app files and load the latest deployed version"
-                    >
-                      <RefreshCw size={18} className={`stroke-[1.5] ${isUpdatingApp ? 'animate-spin text-blue-600 dark:text-blue-400' : ''}`} />
-                      <span className="text-[11px] font-semibold tracking-wider uppercase">
-                        {isUpdatingApp ? 'Installing Update...' : 'Force Latest Update'}
-                      </span>
+                      <ChevronRight size={16} className="opacity-60" />
                     </button>
                   </div>
-                </>
-              )}
 
-              {sidebarView === 'settings' && (
-                <>
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 dark:border-[#1F2228]">
-                    <button onClick={() => setSidebarView('main')} className="p-1 hover:bg-slate-100 dark:hover:bg-[#1A1D24] rounded-md transition-colors text-slate-700 dark:text-white">
-                      <ArrowLeft size={20} />
-                    </button>
-                    <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white tracking-wide">Settings</h2>
-                  </div>
-                  <div className="flex flex-col py-2">
-                    <button
-                      onClick={() => setSidebarView('storyboard-settings')}
-                      className="flex items-center justify-between px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left"
-                    >
-                      <div className="flex items-center gap-4">
-                        <LayoutTemplate size={20} className="stroke-[1.5]" />
-                        <span>Storyboard Settings</span>
-                      </div>
-                      <ChevronRight size={20} className="text-slate-400 dark:text-[#666]" />
-                    </button>
-                    <button
-                      onClick={() => setSidebarView('book-settings')}
-                      className="flex items-center justify-between px-6 py-4 hover:bg-slate-100 dark:hover:bg-[#1A1D24] hover:text-slate-950 dark:hover:text-white text-[15px] transition-colors w-full text-left"
-                    >
-                      <div className="flex items-center gap-4">
-                        <BookOpen size={20} className="stroke-[1.5]" />
-                        <span>Book Settings</span>
-                      </div>
-                      <ChevronRight size={20} className="text-slate-400 dark:text-[#666]" />
-                    </button>
+                  <div className="mt-auto flex flex-col px-5 pb-5 pt-3">
+                    <div className="tactile-divider mb-4" />
+                    <span className="text-xs font-semibold text-[#5B6270] dark:text-[#949CA9] mb-2.5 block">
+                      Surface Theme
+                    </span>
+                    <div className="tactile-well flex p-1 rounded-2xl gap-1 mb-4">
+                      <button
+                        onClick={() => state.setTheme('light')}
+                        className={`flex-1 flex justify-center items-center py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                          state.theme === 'light'
+                            ? 'tactile-segment-active'
+                            : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
+                        }`}
+                      >
+                        <Sun size={13} className="mr-1.5" /> Light
+                      </button>
+                      <button
+                        onClick={() => state.setTheme('dark')}
+                        className={`flex-1 flex justify-center items-center py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                          state.theme === 'dark'
+                            ? 'tactile-segment-active'
+                            : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
+                        }`}
+                      >
+                        <Moon size={13} className="mr-1.5" /> Dark
+                      </button>
+                      <button
+                        onClick={() => state.setTheme('system')}
+                        className={`flex-1 flex justify-center items-center py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                          state.theme === 'system'
+                            ? 'tactile-segment-active'
+                            : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
+                        }`}
+                      >
+                        Auto
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <button
+                        onClick={() => setIsShortcutModalOpen(true)}
+                        className="tactile-btn flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                      >
+                        <Keyboard size={14} />
+                        <span>Keyboard Shortcuts</span>
+                      </button>
+                      <button
+                        onClick={handleForceLatestUpdate}
+                        disabled={isUpdatingApp}
+                        className="tactile-btn flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
+                        title="Clear cached app files and load the latest deployed version"
+                      >
+                        <RefreshCw size={14} className={isUpdatingApp ? 'animate-spin text-[#F45E14]' : ''} />
+                        <span>{isUpdatingApp ? 'Installing Update...' : 'Force Latest Update'}</span>
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
 
               {sidebarView === 'app-info' && (
                 <>
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 dark:border-[#1F2228]">
-                    <button onClick={() => setSidebarView('main')} className="p-1 hover:bg-slate-100 dark:hover:bg-[#1A1D24] rounded-md transition-colors text-slate-700 dark:text-white">
-                      <ArrowLeft size={20} />
+                  <div className="flex items-center gap-3 px-5 pb-4 border-b border-[#E2E7EF] dark:border-[#262B35]">
+                    <button
+                      onClick={() => setSidebarView('main')}
+                      className="tactile-btn p-1.5 rounded-xl cursor-pointer"
+                    >
+                      <ArrowLeft size={16} />
                     </button>
-                    <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white tracking-wide">App Info</h2>
+                    <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9]">App Info</h2>
                   </div>
-                  <div className="p-6 flex flex-col gap-5 overflow-y-auto">
-                    <div className="rounded-xl bg-slate-50/90 dark:bg-[#14161B] border border-slate-200/90 dark:border-[#232730] p-5 flex flex-col items-center text-center shadow-xs">
-                      <div className="w-16 h-16 rounded-2xl bg-white p-1.5 shadow-[0_8px_24px_rgba(15,23,42,0.10)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.55)] ring-1 ring-slate-200/90 dark:ring-white/15 mb-3.5 overflow-hidden">
-                        <img
-                          src="/pwa-192x192.png"
-                          alt="SMOSTORY Storyboarder"
-                          className="w-full h-full object-contain rounded-xl"
-                        />
+                  <div className="p-5 flex flex-col gap-5 overflow-y-auto custom-scrollbar">
+                    <div className="luminous-folder-shell rounded-[22px] p-[1.5px] overflow-hidden">
+                      <div className="px-4 py-2 flex items-center justify-between">
+                        <span className="text-[10px] font-mono font-bold tracking-[0.2em] text-[#29170A] dark:text-[#FFC594]">
+                          SMOSTORY
+                        </span>
+                        <span className="text-[10px] font-mono font-semibold tabular-nums text-[#3D200A]/80 dark:text-[#FFD6B0]/80">
+                          v{projectVersion}
+                        </span>
                       </div>
-                      <span className="text-[10px] font-bold tracking-[0.26em] uppercase text-slate-400 dark:text-[#777]">
-                        SMOSTORY
-                      </span>
-                      <h3 className="text-xl font-bold tracking-tight text-slate-950 dark:text-white mt-0.5">
-                        Storyboarder
-                      </h3>
-                      <p className="text-[11px] text-slate-500 dark:text-[#888] mt-1">
-                        Visual Storyboard &amp; Book Studio
-                      </p>
+                      <div className="bg-white dark:bg-[#161920] rounded-[20px] p-5 flex flex-col items-center text-center">
+                        <div className="w-16 h-16 rounded-2xl bg-white p-1.5 shadow-md ring-1 ring-slate-900/10 dark:ring-white/15 mb-3 overflow-hidden">
+                          <img
+                            src="/pwa-192x192.png"
+                            alt="SMOSTORY Storyboarder"
+                            className="w-full h-full object-contain rounded-xl"
+                          />
+                        </div>
+                        <h3 className="text-lg font-bold tracking-tight text-[#111318] dark:text-[#F3F5F9]">
+                          Storyboarder
+                        </h3>
+                        <p className="text-xs text-[#5B6270] dark:text-[#949CA9] mt-1">
+                          Documentary Shot List &amp; Storyboard Studio
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="flex flex-col divide-y divide-slate-200 dark:divide-[#1F2228] border-y border-slate-200 dark:border-[#1F2228]">
-                      <div className="py-3.5 flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-[#666] uppercase tracking-wider">Version</span>
-                        <span className="text-xs font-mono tabular-nums bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-[#333] text-slate-800 dark:text-[#CCC] px-2.5 py-0.5 rounded-md font-medium">{projectVersion}</span>
+                    <div className="flex flex-col divide-y divide-[#E2E7EF] dark:divide-[#262B35] border-y border-[#E2E7EF] dark:border-[#262B35]">
+                      <div className="py-3 flex items-center justify-between">
+                        <span className="text-xs font-medium text-[#5B6270] dark:text-[#949CA9]">Version</span>
+                        <span className="text-xs font-mono font-semibold tabular-nums text-[#111318] dark:text-[#F3F5F9]">
+                          {projectVersion}
+                        </span>
                       </div>
-                      <div className="py-3.5 flex items-center justify-between gap-3">
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-[#666] uppercase tracking-wider shrink-0">GitHub</span>
-                        <a 
-                          href="https://github.com/SMOSTORY/Storyboard-Smo" 
-                          target="_blank" 
+                      <div className="py-3 flex items-center justify-between gap-3">
+                        <span className="text-xs font-medium text-[#5B6270] dark:text-[#949CA9] shrink-0">GitHub</span>
+                        <a
+                          href="https://github.com/SMOSTORY/Storyboard-Smo"
+                          target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors inline-flex items-center gap-1 truncate"
+                          className="text-xs font-semibold text-[#F45E14] dark:text-[#FF7B29] hover:underline inline-flex items-center gap-1 truncate"
                         >
                           <span className="truncate">SMOSTORY/Storyboard-Smo</span>
                           <ExternalLink size={12} className="shrink-0" />
@@ -764,17 +881,17 @@ export function Toolbar() {
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-2.5">
+                    <div className="flex flex-col gap-2">
                       <button
                         onClick={handleForceLatestUpdate}
                         disabled={isUpdatingApp}
-                        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold tracking-wide transition-colors disabled:opacity-60 shadow-xs"
+                        className="tactile-btn-primary w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
                       >
                         <RefreshCw size={14} className={isUpdatingApp ? 'animate-spin' : ''} />
                         <span>{isUpdatingApp ? 'Installing Latest Update...' : 'Force Latest Update'}</span>
                       </button>
-                      <p className="text-[11px] text-slate-500 dark:text-[#777] leading-relaxed">
-                        Fetches and installs the newest version immediately—even in installed Mac or iOS web apps. Your saved storyboards stay untouched.
+                      <p className="text-[11px] text-[#64748B] dark:text-[#848E9F] leading-relaxed">
+                        Fetches and installs the newest version immediately—even in installed Mac or iOS web apps. Your saved projects stay untouched.
                       </p>
                     </div>
                   </div>
@@ -783,34 +900,37 @@ export function Toolbar() {
 
               {sidebarView === 'storyboard-settings' && (
                 <div className="flex flex-col h-full">
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 dark:border-[#1F2228] shrink-0">
-                    <button onClick={() => setSidebarView('settings')} className="p-1 hover:bg-slate-100 dark:hover:bg-[#1A1D24] rounded-md transition-colors text-slate-700 dark:text-white">
-                      <ArrowLeft size={20} />
+                  <div className="flex items-center gap-3 px-5 pb-4 border-b border-[#E2E7EF] dark:border-[#262B35] shrink-0">
+                    <button
+                      onClick={() => setSidebarView('main')}
+                      className="tactile-btn p-1.5 rounded-xl cursor-pointer"
+                    >
+                      <ArrowLeft size={16} />
                     </button>
-                    <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white tracking-wide">Storyboard Settings</h2>
+                    <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9]">Storyboard Settings</h2>
                   </div>
-                  <div className="p-6 flex flex-col gap-6 overflow-y-auto">
-                    <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Font Family</label>
+                  <div className="p-5 flex flex-col gap-5 overflow-y-auto custom-scrollbar">
+                    <div className="flex flex-col gap-2">
+                      <label className="text-xs font-semibold text-[#334155] dark:text-[#DCE2EC]">Font Family</label>
                       <select
                         value={state.globalFontFamily || 'Roboto'}
                         onChange={(e) => state.setGlobalFontFamily(e.target.value)}
-                        className="bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-2 text-sm text-slate-900 dark:text-[#E0E0E0] outline-none hover:border-slate-400 dark:hover:border-[#666] transition-colors appearance-none cursor-pointer"
+                        className="tactile-input rounded-xl px-3 py-2 text-sm cursor-pointer"
                       >
                         <option value="Roboto">Roboto</option>
-                        <option value="Inter">Inter</option>
+                        <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
                         <option value="Open Sans">Open Sans</option>
                         <option value="Lato">Lato</option>
                         <option value="Montserrat">Montserrat</option>
                       </select>
                     </div>
 
-                    <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Font Size</label>
+                    <div className="flex flex-col gap-2">
+                      <label className="text-xs font-semibold text-[#334155] dark:text-[#DCE2EC]">Font Size</label>
                       <select
                         value={state.globalFontSize || '11px'}
                         onChange={(e) => state.setGlobalFontSize(e.target.value)}
-                        className="bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-2 text-sm text-slate-900 dark:text-[#E0E0E0] outline-none hover:border-slate-400 dark:hover:border-[#666] transition-colors appearance-none cursor-pointer"
+                        className="tactile-input rounded-xl px-3 py-2 text-sm cursor-pointer"
                       >
                         <option value="9px">9px (Small)</option>
                         <option value="10px">10px (Normal)</option>
@@ -821,148 +941,17 @@ export function Toolbar() {
                       </select>
                     </div>
 
-                    <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Text Color</label>
-                      <div className="flex items-center gap-3 bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-1.5 focus-within:border-slate-500 dark:focus-within:border-[#777] transition-colors">
+                    <div className="flex flex-col gap-2">
+                      <label className="text-xs font-semibold text-[#334155] dark:text-[#DCE2EC]">Text Color</label>
+                      <div className="tactile-input flex items-center gap-3 rounded-xl px-3 py-1.5">
                         <input
                           type="color"
                           value={state.globalTextColor || '#bbbbbb'}
                           onChange={(e) => state.setGlobalTextColor(e.target.value)}
-                          className="w-8 h-8 p-0 border-0 rounded cursor-pointer bg-transparent shrink-0"
+                          className="w-7 h-7 p-0 border-0 rounded cursor-pointer bg-transparent shrink-0"
                         />
-                        <span className="text-sm text-slate-800 dark:text-[#E0E0E0] font-mono uppercase">{state.globalTextColor || '#BBBBBB'}</span>
+                        <span className="text-xs font-mono uppercase">{state.globalTextColor || '#BBBBBB'}</span>
                       </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {sidebarView === 'book-settings' && (
-                <div className="flex flex-col h-full">
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-slate-200 dark:border-[#1F2228] shrink-0">
-                    <button onClick={() => setSidebarView('settings')} className="p-1 hover:bg-slate-100 dark:hover:bg-[#1A1D24] rounded-md transition-colors text-slate-700 dark:text-white">
-                      <ArrowLeft size={20} />
-                    </button>
-                    <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white tracking-wide">Book Settings</h2>
-                  </div>
-                  
-                  <div className="p-6 flex flex-col gap-6 overflow-y-auto">
-                    <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Headline Font</label>
-                      <select
-                        value={state.bookSettings.headlineFont}
-                        onChange={(e) => state.setBookSettings({ headlineFont: e.target.value })}
-                        className="bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-2 text-sm text-slate-900 dark:text-[#E0E0E0] outline-none hover:border-slate-400 dark:hover:border-[#666]"
-                      >
-                        <option value="Uncial Antiqua">Uncial Antiqua</option>
-                        <option value="Roboto">Roboto</option>
-                        <option value="Inter">Inter</option>
-                        <option value="Caudex">Caudex</option>
-                      </select>
-                    </div>
-                    <div className="flex flex-col gap-3">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white">Body Font</label>
-                      <select
-                        value={state.bookSettings.bodyFont}
-                        onChange={(e) => state.setBookSettings({ bodyFont: e.target.value })}
-                        className="bg-slate-50 dark:bg-[#222] border border-slate-300 dark:border-[#555] rounded px-3 py-2 text-sm text-slate-900 dark:text-[#E0E0E0] outline-none hover:border-slate-400 dark:hover:border-[#666]"
-                      >
-                        <option value="Caudex">Caudex</option>
-                        <option value="Roboto">Roboto</option>
-                        <option value="Inter">Inter</option>
-                        <option value="Uncial Antiqua">Uncial Antiqua</option>
-                      </select>
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
-                        <span>Headline Size</span>
-                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.headlineSize}px</span>
-                      </label>
-                      <input
-                        type="range" min="16" max="72"
-                        value={state.bookSettings.headlineSize}
-                        onChange={(e) => state.setBookSettings({ headlineSize: Number(e.target.value) })}
-                        className="w-full accent-slate-900 dark:accent-white"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
-                        <span>Body Size</span>
-                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.bodySize}px</span>
-                      </label>
-                      <input
-                        type="range" min="10" max="36"
-                        value={state.bookSettings.bodySize}
-                        onChange={(e) => state.setBookSettings({ bodySize: Number(e.target.value) })}
-                        className="w-full accent-slate-900 dark:accent-white"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
-                        <span>Top Padding</span>
-                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.paddingTop}px</span>
-                      </label>
-                      <input
-                        type="range" min="0" max="160"
-                        value={state.bookSettings.paddingTop}
-                        onChange={(e) => state.setBookSettings({ paddingTop: Number(e.target.value) })}
-                        className="w-full accent-slate-900 dark:accent-white"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
-                        <span>Bottom Padding</span>
-                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.paddingBottom}px</span>
-                      </label>
-                      <input
-                        type="range" min="0" max="160"
-                        value={state.bookSettings.paddingBottom}
-                        onChange={(e) => state.setBookSettings({ paddingBottom: Number(e.target.value) })}
-                        className="w-full accent-slate-900 dark:accent-white"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
-                        <span>Padding (Center)</span>
-                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.textPaddingCenterPercent}%</span>
-                      </label>
-                      <input
-                        type="range" min="0" max="50"
-                        value={state.bookSettings.textPaddingCenterPercent}
-                        onChange={(e) => state.setBookSettings({ textPaddingCenterPercent: Number(e.target.value) })}
-                        className="w-full accent-slate-900 dark:accent-white"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
-                        <span>Padding (Edge)</span>
-                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.textPaddingEdgePercent}%</span>
-                      </label>
-                      <input
-                        type="range" min="0" max="50"
-                        value={state.bookSettings.textPaddingEdgePercent}
-                        onChange={(e) => state.setBookSettings({ textPaddingEdgePercent: Number(e.target.value) })}
-                        className="w-full accent-slate-900 dark:accent-white"
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <label className="text-sm font-semibold text-slate-800 dark:text-white flex justify-between">
-                        <span>Headline Margin Bottom</span>
-                        <span className="text-slate-500 dark:text-[#888] font-mono tabular-nums">{state.bookSettings.headlineMargin}px</span>
-                      </label>
-                      <input
-                        type="range" min="0" max="100"
-                        value={state.bookSettings.headlineMargin}
-                        onChange={(e) => state.setBookSettings({ headlineMargin: Number(e.target.value) })}
-                        className="w-full accent-slate-900 dark:accent-white"
-                      />
                     </div>
                   </div>
                 </div>
@@ -972,69 +961,77 @@ export function Toolbar() {
         )}
       </AnimatePresence>
 
+      {/* Export Progress Modal */}
       {exportProgress && (
-        <div className="fixed inset-0 z-[150] bg-black/50 dark:bg-black/80 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-2xl shadow-2xl p-8 w-full max-w-sm flex flex-col items-center">
-            <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center mb-6">
-              <FileDown size={32} className="text-blue-600 dark:text-blue-400 animate-bounce" />
+        <div className="fixed inset-0 z-[150] bg-slate-950/50 dark:bg-black/75 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="tactile-panel rounded-2xl p-7 w-full max-w-sm flex flex-col items-center">
+            <div className="tactile-well w-14 h-14 rounded-2xl flex items-center justify-center mb-5">
+              <FileDown size={26} className="text-[#F45E14] dark:text-[#FF7B29] animate-bounce" />
             </div>
-            
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2 text-center">Exporting PDF...</h2>
-            <p className="text-sm text-slate-500 dark:text-[#999] mb-8 text-center px-4">
-              Please wait while your document is being generated.
+
+            <h2 className="text-lg font-bold text-[#111318] dark:text-[#F3F5F9] mb-1.5 text-center">
+              Exporting PDF...
+            </h2>
+            <p className="text-xs text-[#5B6270] dark:text-[#949CA9] mb-6 text-center">
+              Please wait while your document is being rendered.
             </p>
 
-            <div className="w-full bg-slate-100 dark:bg-[#222] rounded-full h-2.5 mb-3 border border-slate-200 dark:border-[#333] overflow-hidden">
-              <div 
-                className="bg-blue-600 dark:bg-blue-500 h-2.5 rounded-full transition-all duration-300 ease-out" 
-                style={{ width: `${exportProgress.total > 0 ? (exportProgress.current / exportProgress.total) * 100 : 0}%` }}
-              ></div>
+            <div className="tactile-well w-full rounded-full h-3 mb-2.5 p-0.5 overflow-hidden">
+              <div
+                className="bg-gradient-to-r from-[#FF7B29] to-[#F45E14] h-full rounded-full transition-all duration-300 ease-out"
+                style={{
+                  width: `${exportProgress.total > 0 ? (exportProgress.current / exportProgress.total) * 100 : 0}%`,
+                }}
+              />
             </div>
-            
-            <div className="flex justify-between w-full text-xs font-medium text-slate-600 dark:text-[#AAA] tabular-nums mb-2 px-1">
+
+            <div className="flex justify-between w-full text-xs font-mono tabular-nums text-[#5B6270] dark:text-[#949CA9]">
               <span>Progress</span>
-              <span>{exportProgress.current} / {exportProgress.total} pages</span>
+              <span>
+                {exportProgress.current} / {exportProgress.total} pages
+              </span>
             </div>
           </div>
         </div>
       )}
 
+      {/* Export Storyboard PDF Modal */}
       {isExportModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Export PDF</h2>
-            <p className="text-sm text-slate-600 dark:text-[#999] mb-6">
-              Choose an export theme. The light version uses less ink and is optimized for printing on paper.
+        <div className="fixed inset-0 z-[100] bg-slate-950/45 dark:bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="tactile-panel rounded-2xl p-6 w-full max-w-md flex flex-col">
+            <h2 className="text-lg font-bold text-[#111318] dark:text-[#F3F5F9] mb-1.5">Export Storyboard PDF</h2>
+            <p className="text-sm text-[#5B6270] dark:text-[#949CA9] mb-5 leading-relaxed">
+              Choose an export theme. Light mode uses minimal ink and is optimized for printed set copies.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-5">
               <button
                 onClick={() => handleExportPdf(true)}
-                className="flex flex-col items-center justify-center p-4 border border-slate-200 dark:border-[#444] hover:border-blue-500 hover:bg-slate-50 dark:hover:bg-[#222] rounded-lg transition-colors group"
+                className="tactile-btn flex flex-col items-center justify-center p-4 rounded-2xl cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-800 border border-slate-200 dark:border-transparent flex items-center justify-center mb-3">
-                  <Sun size={24} />
+                <div className="w-11 h-11 rounded-full bg-white text-[#111318] border border-[#D5DCE6] flex items-center justify-center mb-2.5 shadow-xs">
+                  <Sun size={20} />
                 </div>
-                <span className="text-sm font-bold text-slate-900 dark:text-white mb-1">Light (Print)</span>
-                <span className="text-[10px] text-slate-500 dark:text-[#666] text-center">White background, saves ink</span>
+                <span className="text-sm font-bold text-[#111318] dark:text-[#F3F5F9] mb-0.5">Light (Print)</span>
+                <span className="text-[11px] text-[#5B6270] dark:text-[#949CA9] text-center">Clean white paper</span>
               </button>
 
               <button
                 onClick={() => handleExportPdf(false)}
-                className="flex flex-col items-center justify-center p-4 border border-slate-200 dark:border-[#444] hover:border-blue-500 hover:bg-slate-50 dark:hover:bg-[#222] rounded-lg transition-colors group"
+                className="tactile-btn flex flex-col items-center justify-center p-4 rounded-2xl cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-full bg-[#111] text-slate-100 flex items-center justify-center border border-[#333] mb-3">
-                  <Moon size={24} />
+                <div className="w-11 h-11 rounded-full bg-[#12151C] text-[#F3F5F9] border border-[#2C3342] flex items-center justify-center mb-2.5 shadow-xs">
+                  <Moon size={20} />
                 </div>
-                <span className="text-sm font-bold text-slate-900 dark:text-white mb-1">Dark (Screen)</span>
-                <span className="text-[10px] text-slate-500 dark:text-[#666] text-center">Matches app theme, best for screens</span>
+                <span className="text-sm font-bold text-[#111318] dark:text-[#F3F5F9] mb-0.5">Dark (Screen)</span>
+                <span className="text-[11px] text-[#5B6270] dark:text-[#949CA9] text-center">Ideal for tablets</span>
               </button>
             </div>
 
             <div className="flex justify-end">
               <button
                 onClick={() => setIsExportModalOpen(false)}
-                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors"
+                className="tactile-btn px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -1045,22 +1042,24 @@ export function Toolbar() {
 
       {/* Save Before New Modal */}
       {isClearModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                <AlertTriangle size={20} />
+        <div className="fixed inset-0 z-[100] bg-slate-950/45 dark:bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="tactile-panel rounded-2xl p-6 w-full max-w-md flex flex-col">
+            <div className="flex items-center gap-3 mb-3.5">
+              <div className="w-10 h-10 rounded-xl bg-orange-100/90 dark:bg-orange-500/15 text-[#E54E0B] dark:text-[#FF8538] flex items-center justify-center shrink-0">
+                <AlertTriangle size={19} />
               </div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Save current file before starting new?</h2>
+              <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9]">
+                Save current file before starting new?
+              </h2>
             </div>
-            <p className="text-sm text-slate-600 dark:text-[#999] mb-6 leading-relaxed">
-              Your current storyboard has unsaved edits. Save and download your current file before creating a new project?
+            <p className="text-sm text-[#5B6270] dark:text-[#949CA9] mb-6 leading-relaxed">
+              Your current project has unsaved edits. Download a backup file before creating a fresh workspace?
             </p>
 
-            <div className="flex flex-wrap justify-end gap-2.5">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 onClick={() => setIsClearModalOpen(false)}
-                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors"
+                className="tactile-btn px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -1069,7 +1068,7 @@ export function Toolbar() {
                   clearState();
                   setIsClearModalOpen(false);
                 }}
-                className="px-4 py-2 bg-transparent hover:bg-red-50 dark:hover:bg-red-500/15 text-red-600 dark:text-red-400 rounded text-sm font-medium transition-colors border border-slate-200 dark:border-[#333]"
+                className="tactile-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 cursor-pointer"
               >
                 Don&apos;t Save
               </button>
@@ -1079,9 +1078,9 @@ export function Toolbar() {
                   clearState();
                   setIsClearModalOpen(false);
                 }}
-                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 rounded text-sm text-white dark:text-slate-950 font-semibold transition-colors flex items-center gap-2"
+                className="tactile-btn-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
-                <Download size={15} />
+                <Download size={14} />
                 <span>Save &amp; Start New</span>
               </button>
             </div>
@@ -1089,26 +1088,26 @@ export function Toolbar() {
         </div>
       )}
 
-      {/* Import Modal with Drag & Drop + Hint */}
+      {/* Import Project Modal */}
       {isImportModalOpen && (
         <div
-          className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] bg-slate-950/45 dark:bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs"
           onClick={() => setIsImportModalOpen(false)}
         >
           <div
-            className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col"
+            className="tactile-panel rounded-2xl p-6 w-full max-w-md flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <FileJson size={20} className="text-blue-600 dark:text-blue-400" />
-                Import Storyboard
+              <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9] flex items-center gap-2">
+                <FileJson size={18} className="text-[#F45E14] dark:text-[#FF7B29]" />
+                Import Project
               </h2>
               <button
                 onClick={() => setIsImportModalOpen(false)}
-                className="text-slate-400 dark:text-[#666] hover:text-slate-900 dark:hover:text-white transition-colors"
+                className="tactile-btn p-1.5 rounded-xl cursor-pointer"
               >
-                <X size={20} />
+                <X size={15} />
               </button>
             </div>
 
@@ -1138,40 +1137,40 @@ export function Toolbar() {
                   processImportFile(file, 'import-modal');
                 }
               }}
-              className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+              className={`tactile-well rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all border-2 border-dashed ${
                 isImportDropActive
-                  ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/10 scale-[1.01]'
-                  : 'border-slate-300 dark:border-[#444] bg-slate-50/70 dark:bg-[#141414] hover:border-slate-400 dark:hover:border-[#666] hover:bg-slate-100/70 dark:hover:bg-[#1E1E1E]'
+                  ? 'border-[#F45E14] scale-[1.01]'
+                  : 'border-[#CBD2DE] dark:border-[#343B4A]'
               }`}
             >
-              <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3">
-                <Upload size={22} />
+              <div className="tactile-btn w-12 h-12 rounded-2xl flex items-center justify-center mb-3 text-[#F45E14] dark:text-[#FF7B29]">
+                <Upload size={20} />
               </div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white mb-1">
+              <p className="text-sm font-semibold text-[#111318] dark:text-[#F3F5F9] mb-1">
                 Drag &amp; drop your exported .json file here
               </p>
-              <p className="text-xs text-slate-500 dark:text-[#888]">
-                or click to browse from your computer
+              <p className="text-xs text-[#5B6270] dark:text-[#949CA9]">
+                or click to browse from your device
               </p>
             </div>
 
             {importError && (
-              <div className="mt-3 px-3 py-2 rounded-md bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-400">
+              <div className="mt-3 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300">
                 {importError}
               </div>
             )}
 
-            <div className="mt-4 px-3.5 py-2.5 rounded-lg bg-slate-100 dark:bg-[#222] border border-slate-200/80 dark:border-[#333] flex items-start gap-2.5">
-              <Info size={15} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-              <p className="text-xs text-slate-600 dark:text-[#AAA] leading-relaxed">
-                <span className="font-semibold text-slate-800 dark:text-white">Tip:</span> You can also drag and drop your exported <span className="font-mono">.json</span> or <span className="font-mono">.csv</span> file directly anywhere onto the app window to import it instantly.
+            <div className="tactile-well mt-4 px-3.5 py-2.5 rounded-xl flex items-start gap-2.5">
+              <Info size={14} className="text-[#F45E14] dark:text-[#FF7B29] shrink-0 mt-0.5" />
+              <p className="text-xs text-[#5B6270] dark:text-[#949CA9] leading-relaxed">
+                <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">Tip:</span> You can also drag and drop your exported <span className="font-mono">.json</span> or <span className="font-mono">.csv</span> file directly anywhere onto the app window.
               </p>
             </div>
 
             <div className="mt-5 flex justify-end">
               <button
                 onClick={() => setIsImportModalOpen(false)}
-                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors"
+                className="tactile-btn px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -1183,74 +1182,76 @@ export function Toolbar() {
       {/* Script Import Modal (JSON / CSV + Gemini Prompt) */}
       {isScriptImportModalOpen && (
         <div
-          className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] bg-slate-950/45 dark:bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs"
           onClick={() => setIsScriptImportModalOpen(false)}
         >
           <div
-            className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-xl shadow-2xl p-6 w-full max-w-lg flex flex-col max-h-[90vh] overflow-y-auto"
+            className="tactile-panel rounded-2xl p-6 w-full max-w-lg flex flex-col max-h-[90vh] overflow-y-auto custom-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <FileText size={20} className="text-blue-600 dark:text-blue-400" />
-                Script Import
+            <div className="flex items-center justify-between mb-3.5">
+              <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9] flex items-center gap-2">
+                <FileText size={18} className="text-[#F45E14] dark:text-[#FF7B29]" />
+                Import Structured Script (JSON / CSV)
               </h2>
               <button
                 onClick={() => setIsScriptImportModalOpen(false)}
-                className="text-slate-400 dark:text-[#666] hover:text-slate-900 dark:hover:text-white transition-colors"
+                className="tactile-btn p-1.5 rounded-xl cursor-pointer"
               >
-                <X size={20} />
+                <X size={15} />
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-[#999] mb-4 leading-relaxed">
-              Import a <span className="font-mono font-semibold">.json</span> or <span className="font-mono font-semibold">.csv</span> script breakdown (for example generated by Gemini) to convert it directly into storyboard cards.
+            <p className="text-xs text-[#5B6270] dark:text-[#949CA9] mb-4 leading-relaxed">
+              Import an existing <span className="font-mono font-semibold">.json</span> or <span className="font-mono font-semibold">.csv</span> breakdown into Storyboard cards, or use the built-in <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">Shot List</span> tab for direct AI generation.
             </p>
 
-            {/* Step 1: Copy Gemini Prompt */}
-            <div className="mb-4 p-3.5 rounded-lg bg-slate-50 dark:bg-[#141414] border border-slate-200 dark:border-[#2C2C2C] flex flex-col gap-2.5">
+            <div className="tactile-well mb-4 p-3.5 rounded-2xl flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">Need Gemini to format your script?</span>
-                  <span className="text-[11px] text-slate-500 dark:text-[#888]">Copy this prompt, paste your script at the bottom, and import the JSON output.</span>
+                  <span className="text-xs font-semibold text-[#111318] dark:text-[#F3F5F9]">
+                    External AI formatting prompt
+                  </span>
+                  <span className="text-[11px] text-[#5B6270] dark:text-[#949CA9]">
+                    Copy this template if you prefer formatting JSON manually.
+                  </span>
                 </div>
                 <button
                   onClick={handleCopyGeminiPrompt}
-                  className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-950 text-xs font-semibold transition-colors"
+                  className="tactile-btn-ink shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
                 >
-                  {promptCopied ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{promptCopied ? 'Copied!' : 'Copy Prompt'}</span>
+                  {promptCopied ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{promptCopied ? 'Copied' : 'Copy Prompt'}</span>
                 </button>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPromptPreview(!showPromptPreview)}
-                className="self-start text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                className="self-start text-[11px] font-semibold text-[#F45E14] dark:text-[#FF7B29] hover:underline cursor-pointer"
               >
                 {showPromptPreview ? 'Hide prompt template' : 'Preview prompt template'}
               </button>
               {showPromptPreview && (
-                <pre className="p-2.5 rounded bg-white dark:bg-[#0E0E0E] border border-slate-200 dark:border-[#2A2A2A] text-[10px] font-mono text-slate-700 dark:text-[#BBB] overflow-x-auto max-h-40 whitespace-pre-wrap">
+                <pre className="p-2.5 rounded-xl bg-white dark:bg-[#101319] border border-[#DCE2EC] dark:border-[#262B35] text-[10px] font-mono text-[#334155] dark:text-[#CBD2DF] overflow-x-auto max-h-40 whitespace-pre-wrap custom-scrollbar">
                   {GEMINI_SCRIPT_PROMPT}
                 </pre>
               )}
             </div>
 
-            {/* Step 2: Upload / Drop or Paste Tabs */}
-            <div className="flex bg-slate-100 dark:bg-[#222] p-1 rounded-lg border border-slate-200/80 dark:border-[#333] mb-4">
+            <div className="tactile-well flex p-1 rounded-2xl gap-1 mb-4">
               <button
                 type="button"
                 onClick={() => {
                   setScriptImportTab('file');
                   setScriptImportError(null);
                 }}
-                className={`flex-1 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                className={`flex-1 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   scriptImportTab === 'file'
-                    ? 'bg-white text-slate-950 shadow-xs dark:bg-[#333] dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-[#999] dark:hover:text-white'
+                    ? 'tactile-segment-active'
+                    : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
                 }`}
               >
-                Upload / Drop File (.json / .csv)
+                Upload / Drop File
               </button>
               <button
                 type="button"
@@ -1258,10 +1259,10 @@ export function Toolbar() {
                   setScriptImportTab('paste');
                   setScriptImportError(null);
                 }}
-                className={`flex-1 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                className={`flex-1 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   scriptImportTab === 'paste'
-                    ? 'bg-white text-slate-950 shadow-xs dark:bg-[#333] dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-[#999] dark:hover:text-white'
+                    ? 'tactile-segment-active'
+                    : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
                 }`}
               >
                 Paste JSON / CSV
@@ -1295,46 +1296,44 @@ export function Toolbar() {
                     processImportFile(file, 'script-modal');
                   }
                 }}
-                className={`border-2 border-dashed rounded-xl p-7 flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+                className={`tactile-well rounded-2xl p-7 flex flex-col items-center justify-center text-center cursor-pointer transition-all border-2 border-dashed ${
                   isScriptDropActive
-                    ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-500/10 scale-[1.01]'
-                    : 'border-slate-300 dark:border-[#444] bg-slate-50/70 dark:bg-[#141414] hover:border-slate-400 dark:hover:border-[#666] hover:bg-slate-100/70 dark:hover:bg-[#1E1E1E]'
+                    ? 'border-[#F45E14] scale-[1.01]'
+                    : 'border-[#CBD2DE] dark:border-[#343B4A]'
                 }`}
               >
-                <div className="w-11 h-11 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2.5">
-                  <Upload size={20} />
+                <div className="tactile-btn w-11 h-11 rounded-xl flex items-center justify-center mb-2.5 text-[#F45E14] dark:text-[#FF7B29]">
+                  <Upload size={19} />
                 </div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white mb-1">
-                  Drag &amp; drop a .json or .csv script file
+                <p className="text-sm font-semibold text-[#111318] dark:text-[#F3F5F9] mb-1">
+                  Drag &amp; drop a .json or .csv file
                 </p>
-                <p className="text-xs text-slate-500 dark:text-[#888]">
-                  or click to choose a file from your device
+                <p className="text-xs text-[#5B6270] dark:text-[#949CA9]">
+                  or click to choose from your device
                 </p>
               </div>
             ) : (
-              <div className="flex flex-col gap-3">
-                <textarea
-                  rows={7}
-                  value={scriptPasteText}
-                  onChange={(e) => setScriptPasteText(e.target.value)}
-                  onKeyDown={(e) => e.stopPropagation()}
-                  placeholder={'Paste Gemini JSON or CSV output here...\n\nExample JSON:\n{\n  "projectName": "Warum sind wir hier?",\n  "shots": [{ "sceneNumber": "Szene 1", "description": "...", "metadata": { "shotType": "LS", "dialogue": "..." } }]\n}'}
-                  className="w-full rounded-lg border border-slate-300 dark:border-[#3A3A3A] bg-slate-50 dark:bg-[#121212] p-3 text-xs font-mono text-slate-900 dark:text-[#E0E0E0] focus:outline-none focus:border-blue-500 resize-y placeholder:text-slate-400 dark:placeholder:text-[#555]"
-                />
-              </div>
+              <textarea
+                rows={7}
+                value={scriptPasteText}
+                onChange={(e) => setScriptPasteText(e.target.value)}
+                onKeyDown={(e) => e.stopPropagation()}
+                placeholder={'Paste JSON or CSV output here...'}
+                className="tactile-input w-full rounded-2xl p-3 text-xs font-mono resize-y"
+              />
             )}
 
             {scriptImportError && (
-              <div className="mt-3 px-3 py-2 rounded-md bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-600 dark:text-red-400">
+              <div className="mt-3 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300">
                 {scriptImportError}
               </div>
             )}
 
-            <div className="mt-5 flex justify-end gap-2.5">
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setIsScriptImportModalOpen(false)}
-                className="px-4 py-2 bg-transparent hover:bg-slate-100 dark:hover:bg-[#2A2A2A] rounded text-sm text-slate-700 dark:text-[#E0E0E0] transition-colors"
+                className="tactile-btn px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -1343,7 +1342,7 @@ export function Toolbar() {
                   type="button"
                   onClick={() => importRawText(scriptPasteText, 'script-modal')}
                   disabled={!scriptPasteText.trim()}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed rounded text-sm text-white font-semibold transition-colors"
+                  className="tactile-btn-primary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Convert to Storyboard
                 </button>
@@ -1356,7 +1355,7 @@ export function Toolbar() {
       {/* Global Drag & Drop Import Overlay */}
       {isGlobalDragActive && (
         <div
-          className="fixed inset-0 z-[160] bg-slate-900/35 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-6 pointer-events-auto"
+          className="fixed inset-0 z-[160] bg-slate-950/45 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-6 pointer-events-auto"
           onDragOver={(e) => {
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
@@ -1372,14 +1371,14 @@ export function Toolbar() {
             }
           }}
         >
-          <div className="bg-white/95 dark:bg-[#181818]/95 border-2 border-dashed border-blue-500 rounded-2xl shadow-2xl px-10 py-12 max-w-md w-full flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-150 pointer-events-none">
-            <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
-              <FileJson size={30} />
+          <div className="tactile-panel border-2 border-dashed border-[#F45E14] rounded-3xl px-10 py-12 max-w-md w-full flex flex-col items-center text-center pointer-events-none">
+            <div className="tactile-btn w-14 h-14 rounded-2xl text-[#F45E14] dark:text-[#FF7B29] flex items-center justify-center mb-4">
+              <FileJson size={28} />
             </div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">
-              Drop to Import Storyboard
+            <h2 className="text-lg font-bold text-[#111318] dark:text-[#F3F5F9] mb-1.5">
+              Drop to Import Project
             </h2>
-            <p className="text-sm text-slate-500 dark:text-[#999]">
+            <p className="text-sm text-[#5B6270] dark:text-[#949CA9]">
               Release your <span className="font-mono">.json</span> or <span className="font-mono">.csv</span> file to load it into Storyboarder
             </p>
           </div>
@@ -1389,15 +1388,17 @@ export function Toolbar() {
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-14 left-1/2 -translate-x-1/2 z-[170] pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <div className={`px-4 py-2.5 rounded-lg shadow-xl border flex items-center gap-2.5 text-sm font-medium ${
-            toastMessage.type === 'error'
-              ? 'bg-red-50 dark:bg-[#2A1515] border-red-200 dark:border-red-500/40 text-red-700 dark:text-red-300'
-              : 'bg-white dark:bg-[#181818] border-slate-200 dark:border-[#333] text-slate-800 dark:text-white'
-          }`}>
+          <div
+            className={`tactile-panel px-4 py-2.5 rounded-2xl flex items-center gap-2.5 text-xs font-semibold ${
+              toastMessage.type === 'error'
+                ? 'border-red-400/70 text-red-700 dark:text-red-300'
+                : 'text-[#111318] dark:text-[#F3F5F9]'
+            }`}
+          >
             {toastMessage.type === 'error' ? (
-              <AlertTriangle size={16} className="shrink-0 text-red-600 dark:text-red-400" />
+              <AlertTriangle size={15} className="shrink-0 text-red-600 dark:text-red-400" />
             ) : (
-              <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
             )}
             <span>{toastMessage.text}</span>
           </div>
@@ -1406,45 +1407,48 @@ export function Toolbar() {
 
       {/* Keyboard Shortcuts Modal */}
       {isShortcutModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/40 dark:bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm" onClick={() => setIsShortcutModalOpen(false)}>
-          <div className="bg-white dark:bg-[#181818] border border-slate-200 dark:border-[#333] rounded-lg shadow-2xl p-6 w-full max-w-md flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <Keyboard size={20} />
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/45 dark:bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs"
+          onClick={() => setIsShortcutModalOpen(false)}
+        >
+          <div
+            className="tactile-panel rounded-2xl p-6 w-full max-w-md flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9] flex items-center gap-2">
+                <Keyboard size={18} className="text-[#F45E14] dark:text-[#FF7B29]" />
                 Keyboard Shortcuts
               </h2>
-              <button onClick={() => setIsShortcutModalOpen(false)} className="text-slate-400 dark:text-[#666] hover:text-slate-900 dark:hover:text-white transition-colors">
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Save & Download Project</span>
-                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">⌘S / Ctrl+S</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Export as PDF</span>
-                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">⌘E / Ctrl+E</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Toggle View (Storyboard / Book)</span>
-                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">Ctrl+V</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Preview Current View</span>
-                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">Ctrl+P</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-slate-700 dark:text-[#E0E0E0]">Show Keyboard Shortcuts</span>
-                <span className="text-xs font-mono bg-slate-100 dark:bg-[#222] border border-slate-200 dark:border-transparent text-slate-700 dark:text-[#AAA] px-2 py-1 rounded">?</span>
-              </div>
-            </div>
-            
-            <div className="mt-8 flex justify-end">
               <button
                 onClick={() => setIsShortcutModalOpen(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-[#222] dark:hover:bg-[#333] border border-slate-200 dark:border-[#444] rounded text-sm text-slate-900 dark:text-white transition-colors"
+                className="tactile-btn p-1.5 rounded-xl cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {[
+                { label: 'Save & Download Project', keys: '⌘S / Ctrl+S' },
+                { label: 'Export Current View as PDF', keys: '⌘E / Ctrl+E' },
+                { label: 'Toggle View (Shot List / Storyboard)', keys: 'Ctrl+V' },
+                { label: 'Preview Storyboard', keys: 'Ctrl+P' },
+                { label: 'Show Keyboard Shortcuts', keys: '?' },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center justify-between gap-4">
+                  <span className="text-xs sm:text-sm text-[#334155] dark:text-[#DCE2EC]">{item.label}</span>
+                  <span className="tactile-well text-[11px] font-mono px-2.5 py-1 rounded-lg text-[#1A1E26] dark:text-[#EEF1F6] shrink-0">
+                    {item.keys}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={() => setIsShortcutModalOpen(false)}
+                className="tactile-btn px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Close
               </button>
@@ -1453,13 +1457,8 @@ export function Toolbar() {
         </div>
       )}
 
-
-
       {isPreviewOpen && (
         <PreviewMode onClose={() => setIsPreviewOpen(false)} initialIndex={previewStartIndex} />
-      )}
-      {isPreviewBookOpen && (
-        <PreviewBookMode onClose={() => setIsPreviewBookOpen(false)} initialIndex={previewStartIndex} />
       )}
     </>
   );

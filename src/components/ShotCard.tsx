@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ImagePlus, GripVertical, ChevronDown, ChevronUp, Trash2, Plus, ChevronRight } from 'lucide-react';
+import { GripVertical, Trash2, Plus, ChevronRight } from 'lucide-react';
 import { Shot, ShotType } from '../types';
 import { useStore } from '../store';
 import { RichTextEditor } from './RichTextEditor';
@@ -33,7 +33,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
     transform: CSS.Transform.toString(transform),
     transition,
     zIndex: isDragging ? 10 : 1,
-    perspective: '1000px'
+    perspective: '1000px',
   };
 
   const processImageFile = (file: File) => {
@@ -94,8 +94,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
     }
   };
 
-  const handleImageClick = (e: React.MouseEvent) => {
-    // Prevent drag from intercepting standard clicks
+  const handleImageClick = () => {
     fileInputRef.current?.click();
   };
 
@@ -103,226 +102,241 @@ export function ShotCard({ shot, index }: ShotCardProps) {
     <div
       ref={setNodeRef}
       style={style}
-      className={cn(
-        "relative group/card",
-        isDragging && "opacity-50 z-10"
-      )}
+      className={cn('relative group/card', isDragging && 'opacity-50 z-10')}
     >
-      <div 
+      <div
         className="w-full h-full transition-transform duration-500 ease-in-out"
-        style={{ 
-          transformStyle: 'preserve-3d', 
-          transform: isMetadataExpanded ? 'rotateY(180deg)' : 'rotateY(0deg)' 
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: isMetadataExpanded ? 'rotateY(180deg)' : 'rotateY(0deg)',
         }}
       >
         {/* FRONT SIDE */}
-        <div 
+        <div
           className={cn(
-            "bg-slate-50/90 dark:bg-[#1E1E1E] border border-slate-200 dark:border-[#333] rounded-sm p-2 flex flex-col w-full h-full",
-            isMetadataExpanded && "pointer-events-none"
+            'bg-[#F8FAFC] dark:bg-[#14171E] border border-[#DCE2EC] dark:border-[#282E3A] shadow-[inset_0_1px_0_rgba(255,255,255,0.95)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] rounded-xl p-2 flex flex-col w-full h-full',
+            isMetadataExpanded && 'pointer-events-none'
           )}
           style={{ backfaceVisibility: 'hidden' }}
         >
-          {/* Header overlay for dragging action */}
+          {/* Hover Controls */}
           {!isMetadataExpanded && (
             <>
-              <div 
-                className={cn(
-                  "absolute top-2 right-2 z-20 p-1.5 bg-white dark:bg-[#181818] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] border border-slate-200 dark:border-[#333] hover:border-slate-300 dark:hover:border-[#555] text-slate-500 dark:text-[#888] hover:text-slate-900 dark:hover:text-[#E0E0E0] rounded cursor-grab active:cursor-grabbing shadow-md dark:shadow-lg hide-in-export transition-opacity opacity-0 group-hover/card:opacity-100"
-                )}
+              <div
+                className="tactile-btn absolute top-2 right-2 z-20 p-1.5 rounded-lg cursor-grab active:cursor-grabbing hide-in-export transition-opacity opacity-0 group-hover/card:opacity-100"
                 {...attributes}
                 {...listeners}
               >
-                <GripVertical size={13} />
+                <GripVertical size={12} />
               </div>
 
-              <div className={cn(
-                "absolute top-9 right-2 z-20 flex flex-col gap-1 hide-in-export transition-opacity opacity-0 group-hover/card:opacity-100"
-              )}>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); addShot(index + 1); }}
-                  className="p-1.5 bg-white dark:bg-[#181818] hover:bg-slate-100 dark:hover:bg-[#2A2A2A] border border-slate-200 dark:border-[#333] hover:border-slate-300 dark:hover:border-[#555] text-slate-500 dark:text-[#888] hover:text-slate-900 dark:hover:text-[#E0E0E0] rounded shadow-md dark:shadow-lg transition-colors pointer-events-auto"
+              <div className="absolute top-9 right-2 z-20 flex flex-col gap-1 hide-in-export transition-opacity opacity-0 group-hover/card:opacity-100">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    addShot(index + 1);
+                  }}
+                  className="tactile-btn p-1.5 rounded-lg pointer-events-auto cursor-pointer"
                   title="Add shot after"
                 >
-                  <Plus size={13} />
+                  <Plus size={12} />
                 </button>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); deleteShot(shot.id); }}
-                  className="p-1.5 bg-white dark:bg-[#181818] hover:bg-red-50 dark:hover:bg-[#2A2A2A] border border-slate-200 dark:border-[#333] hover:border-red-300 dark:hover:border-[#555] text-slate-500 dark:text-[#888] hover:text-red-600 dark:hover:text-red-400 rounded shadow-md dark:shadow-lg transition-colors pointer-events-auto"
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteShot(shot.id);
+                  }}
+                  className="tactile-btn p-1.5 rounded-lg hover:text-red-600 dark:hover:text-red-400 pointer-events-auto cursor-pointer"
                   title="Delete shot"
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={12} />
                 </button>
               </div>
             </>
           )}
 
-          <div className="flex justify-between items-center mb-1.5">
-            <span className="text-[10px] font-mono font-bold tabular-nums bg-slate-200/80 dark:bg-[#222] text-slate-600 dark:text-[#888] px-1.5 rounded text-center inline-block py-0.5 min-w-[60px]">
+          <div className="flex justify-between items-center mb-1.5 gap-1">
+            <span className="text-[10px] font-mono font-semibold tabular-nums text-[#64748B] dark:text-[#8E96A6] shrink-0">
               SHOT {String(index + 1).padStart(2, '0')}
             </span>
             <input
               type="text"
-              placeholder="SCENE LABEL"
+              placeholder="Scene label"
               value={shot.sceneNumber}
               onChange={(e) => updateShot(shot.id, { sceneNumber: e.target.value })}
               onFocus={() => saveHistory()}
               onKeyDown={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
               className={cn(
-                "text-[10px] font-semibold opacity-75 italic text-right bg-transparent border-none focus:outline-none focus:opacity-100 text-slate-800 dark:text-white focus:placeholder-slate-400 dark:focus:placeholder-[#666] w-full ml-2",
-                "placeholder-transparent group-hover/card:placeholder-slate-400 dark:group-hover/card:placeholder-[#666]"
+                'text-[10px] font-medium italic text-right bg-transparent border-none focus:outline-none text-[#334155] dark:text-[#DCE2EC] focus:placeholder-[#8A93A5] dark:focus:placeholder-[#5E6778] w-full ml-1 truncate',
+                'placeholder-transparent group-hover/card:placeholder-[#8A93A5] dark:group-hover/card:placeholder-[#5E6778]'
               )}
             />
           </div>
 
-          {/* Image Area */}
-          <div 
+          {/* Image Well */}
+          <div
             className={cn(
-              "flex-1 md:flex-auto lg:flex-1 aspect-[4/3] sm:aspect-auto min-h-[150px] sm:min-h-[100px] bg-slate-100 dark:bg-[#0F0F0F] rounded mb-1.5 flex flex-col items-center justify-center relative group/image cursor-pointer overflow-hidden",
-              shot.image ? "border border-transparent" : "border border-dashed border-slate-300 dark:border-solid dark:border-[#444]"
+              'tactile-well flex-1 md:flex-auto lg:flex-1 aspect-[4/3] sm:aspect-auto min-h-[150px] sm:min-h-[100px] rounded-lg mb-1.5 flex flex-col items-center justify-center relative group/image cursor-pointer overflow-hidden',
+              shot.image && 'border-transparent'
             )}
             onDragOver={handleDragOver}
             onDrop={handleDrop}
             onClick={handleImageClick}
           >
-            <input 
-              type="file" 
-              className="hidden" 
-              ref={fileInputRef} 
+            <input
+              type="file"
+              className="hidden"
+              ref={fileInputRef}
               accept="image/*"
-              onChange={handleImageUpload} 
+              onChange={handleImageUpload}
             />
             {shot.image ? (
-              <img src={shot.image} alt={`Shot ${index + 1}`} className="absolute inset-0 w-full h-full object-cover" loading="eager" decoding="sync" />
+              <img
+                src={shot.image}
+                alt={`Shot ${index + 1}`}
+                className="absolute inset-0 w-full h-full object-cover"
+                loading="eager"
+                decoding="sync"
+              />
             ) : (
-              <div className="text-[10px] text-slate-400 dark:text-[#555] font-medium uppercase text-center leading-tight hide-in-export">
-                Drag & Drop Image
+              <div className="text-[10px] text-[#7B8494] dark:text-[#69717E] font-medium text-center leading-tight hide-in-export px-2">
+                Drop or click image
               </div>
             )}
             <div className="absolute inset-0 bg-black/0 group-hover/image:bg-black/10 dark:group-hover/image:bg-black/20 transition-colors pointer-events-none" />
           </div>
 
-          <div className="mb-1 flex-1 flex flex-col min-h-[50px] mt-1">
+          <div className="mb-1 flex-1 flex flex-col min-h-[50px] mt-0.5">
             <RichTextEditor
               value={shot.description}
               onChange={(val) => updateShot(shot.id, { description: val })}
-              className="flex-1 text-[9px] leading-tight text-slate-700 dark:text-[#BBB] bg-transparent border-none shadow-none"
+              className="flex-1 text-[9px] leading-tight text-[#1E2430] dark:text-[#CBD2DF] bg-transparent border-none shadow-none"
             />
           </div>
 
-          {/* Read-only metadata summary */}
+          {/* Clean Read-only metadata summary */}
           {(shot.metadata.shotType || shot.metadata.focalLength || shot.metadata.cameraMovement || shot.metadata.dialogue) && (
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 pt-1.5 border-t border-slate-200 dark:border-[#222]">
-              {shot.metadata.shotType && <div className="text-[8px] text-slate-700 dark:text-[#A1A1AA]"><span className="text-slate-400 dark:text-[#555] uppercase font-semibold mr-1">Type</span>{shot.metadata.shotType}</div>}
-              {shot.metadata.focalLength && <div className="text-[8px] text-slate-700 dark:text-[#A1A1AA]"><span className="text-slate-400 dark:text-[#555] uppercase font-semibold mr-1">Lens</span>{shot.metadata.focalLength}</div>}
-              {shot.metadata.cameraMovement && <div className="text-[8px] text-slate-700 dark:text-[#A1A1AA]"><span className="text-slate-400 dark:text-[#555] uppercase font-semibold mr-1">Move</span>{shot.metadata.cameraMovement}</div>}
-              {shot.metadata.dialogue && <div className="text-[8px] text-slate-700 dark:text-[#A1A1AA] w-full mt-0.5"><span className="text-slate-400 dark:text-[#555] uppercase font-semibold mr-1">Notes</span><span className="italic">{shot.metadata.dialogue}</span></div>}
+            <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1 pt-1.5 border-t border-[#E2E7EF] dark:border-[#242934] text-[8.5px] text-[#5B6270] dark:text-[#949CA9]">
+              {[shot.metadata.shotType, shot.metadata.focalLength, shot.metadata.cameraMovement]
+                .filter(Boolean)
+                .length > 0 && (
+                <div className="font-mono tabular-nums text-[#334155] dark:text-[#CBD2DF]">
+                  {[shot.metadata.shotType, shot.metadata.focalLength, shot.metadata.cameraMovement]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              )}
+              {shot.metadata.dialogue && (
+                <div className="w-full italic text-[#64748B] dark:text-[#8E96A6] line-clamp-2">
+                  {shot.metadata.dialogue}
+                </div>
+              )}
             </div>
           )}
 
           {/* Metadata Toggle */}
-          <button 
+          <button
             onClick={() => setIsMetadataExpanded(true)}
-            className={cn(
-              "flex items-center justify-center gap-1 text-[9px] text-slate-500 hover:text-slate-800 dark:text-[#666] dark:hover:text-[#999] py-1 mt-auto uppercase tracking-wider font-semibold hide-in-export",
-              "opacity-0 group-hover/card:opacity-100"
-            )}
+            className="flex items-center justify-center gap-1 text-[9px] text-[#64748B] hover:text-[#111318] dark:text-[#848E9F] dark:hover:text-[#F3F5F9] py-1 mt-auto font-semibold hide-in-export opacity-0 group-hover/card:opacity-100 transition-opacity cursor-pointer"
           >
-            <span>Show Details</span>
-            <ChevronRight size={12} />
+            <span>Shot Details</span>
+            <ChevronRight size={11} />
           </button>
         </div>
 
         {/* BACK SIDE */}
-        <div 
+        <div
           className={cn(
-            "absolute inset-0 bg-slate-50 dark:bg-[#1E1E1E] border border-slate-200 dark:border-[#333] rounded-sm p-3 flex flex-col hide-in-export shadow-xl",
-            !isMetadataExpanded && "pointer-events-none"
+            'tactile-panel absolute inset-0 rounded-xl p-3 flex flex-col hide-in-export',
+            !isMetadataExpanded && 'pointer-events-none'
           )}
           style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
         >
-          <div className="flex justify-between items-center mb-3">
-            <span className="text-[10px] font-mono font-bold tabular-nums bg-slate-200/80 dark:bg-[#222] text-slate-600 dark:text-[#888] px-1.5 rounded text-center inline-block py-0.5 min-w-[60px]">
+          <div className="flex justify-between items-center mb-2.5 pb-1.5 border-b border-[#E2E7EF] dark:border-[#262B35]">
+            <span className="text-[10px] font-mono font-semibold tabular-nums text-[#64748B] dark:text-[#8E96A6]">
               SHOT {String(index + 1).padStart(2, '0')}
             </span>
             {shot.sceneNumber && (
-              <span className="text-[10px] font-semibold opacity-75 italic text-right text-slate-800 dark:text-white ml-2">
+              <span className="text-[10px] font-medium italic text-right text-[#334155] dark:text-[#DCE2EC] ml-2 truncate">
                 {shot.sceneNumber}
               </span>
             )}
           </div>
 
-          <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-1 pb-2 custom-scrollbar">
+          <div className="flex flex-col gap-2.5 flex-1 overflow-y-auto pr-1 pb-2 custom-scrollbar">
             <div className="flex flex-col">
-              <label className="text-[9px] text-slate-500 dark:text-[#888] uppercase font-semibold mb-1 tracking-wider">Shot Type</label>
-              <select 
+              <label className="text-[10px] text-[#5B6270] dark:text-[#949CA9] font-semibold mb-1">Shot Type</label>
+              <select
                 value={shot.metadata.shotType}
                 onChange={(e) => {
-                  updateShot(shot.id, { 
-                    metadata: { ...shot.metadata, shotType: e.target.value as ShotType } 
+                  updateShot(shot.id, {
+                    metadata: { ...shot.metadata, shotType: e.target.value as ShotType },
                   });
                   saveHistory();
                 }}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="bg-white dark:bg-[#111] border border-slate-300 dark:border-[#333] rounded px-2 py-1.5 text-slate-900 dark:text-[#E0E0E0] outline-none w-full text-[11px] focus:border-slate-500 dark:focus:border-[#555]"
+                className="tactile-input rounded-lg px-2 py-1 w-full text-[11px]"
               >
                 <option value="">- Select -</option>
-                {SHOT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                {SHOT_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="flex flex-col">
-              <label className="text-[9px] text-slate-500 dark:text-[#888] uppercase font-semibold mb-1 tracking-wider">Focal Length</label>
-              <input 
-                type="text" 
+              <label className="text-[10px] text-[#5B6270] dark:text-[#949CA9] font-semibold mb-1">Focal Length</label>
+              <input
+                type="text"
                 placeholder="e.g. 50mm"
                 value={shot.metadata.focalLength}
                 onChange={(e) => updateShot(shot.id, { metadata: { ...shot.metadata, focalLength: e.target.value } })}
                 onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="bg-white dark:bg-[#111] border border-slate-300 dark:border-[#333] rounded px-2 py-1.5 text-slate-900 dark:text-[#E0E0E0] outline-none w-full text-[11px] focus:border-slate-500 dark:focus:border-[#555] placeholder:text-slate-400 dark:placeholder:text-[#444]"
+                className="tactile-input rounded-lg px-2 py-1 w-full text-[11px]"
               />
             </div>
             <div className="flex flex-col">
-              <label className="text-[9px] text-slate-500 dark:text-[#888] uppercase font-semibold mb-1 tracking-wider">Camera Movement</label>
-              <input 
-                type="text" 
-                placeholder="e.g. Pan, Tilt, Dolly"
+              <label className="text-[10px] text-[#5B6270] dark:text-[#949CA9] font-semibold mb-1">Camera Movement</label>
+              <input
+                type="text"
+                placeholder="e.g. Pan, Tilt, Handheld"
                 value={shot.metadata.cameraMovement}
                 onChange={(e) => updateShot(shot.id, { metadata: { ...shot.metadata, cameraMovement: e.target.value } })}
                 onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="bg-white dark:bg-[#111] border border-slate-300 dark:border-[#333] rounded px-2 py-1.5 text-slate-900 dark:text-[#E0E0E0] outline-none w-full text-[11px] focus:border-slate-500 dark:focus:border-[#555] placeholder:text-slate-400 dark:placeholder:text-[#444]"
+                className="tactile-input rounded-lg px-2 py-1 w-full text-[11px]"
               />
             </div>
             <div className="flex flex-col">
-              <label className="text-[9px] text-slate-500 dark:text-[#888] uppercase font-semibold mb-1 tracking-wider">Dialogue / Notes</label>
-              <textarea 
-                rows={4}
-                placeholder="Actor lines, SFX..."
+              <label className="text-[10px] text-[#5B6270] dark:text-[#949CA9] font-semibold mb-1">Dialogue / Audio Notes</label>
+              <textarea
+                rows={3}
+                placeholder="Actor lines, audio notes..."
                 value={shot.metadata.dialogue}
                 onChange={(e) => updateShot(shot.id, { metadata: { ...shot.metadata, dialogue: e.target.value } })}
                 onFocus={() => saveHistory()}
                 onKeyDown={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="bg-white dark:bg-[#111] border border-slate-300 dark:border-[#333] rounded px-2 py-1.5 text-slate-900 dark:text-[#E0E0E0] outline-none w-full text-[11px] focus:border-slate-500 dark:focus:border-[#555] resize-none placeholder:text-slate-400 dark:placeholder:text-[#444]"
+                className="tactile-input rounded-lg px-2 py-1 w-full text-[11px] resize-none"
               />
             </div>
           </div>
 
-          <button 
+          <button
             onClick={() => setIsMetadataExpanded(false)}
-            className="flex items-center justify-center gap-1 text-[9px] text-slate-500 hover:text-slate-800 dark:text-[#666] dark:hover:text-[#999] py-1 mt-auto uppercase tracking-wider font-semibold border-t border-slate-200 dark:border-[#333] pt-2"
+            className="flex items-center justify-center gap-1 text-[10px] text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-[#F3F5F9] py-1 mt-auto font-semibold border-t border-[#E2E7EF] dark:border-[#262B35] pt-2 cursor-pointer"
           >
-            <ChevronRight size={12} className="rotate-180" />
-            <span>Hide Details</span>
+            <ChevronRight size={11} className="rotate-180" />
+            <span>Back to Frame</span>
           </button>
         </div>
       </div>
     </div>
   );
 }
-

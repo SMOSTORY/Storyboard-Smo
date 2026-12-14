@@ -297,8 +297,7 @@ export function parseScriptToStoryboardState(
   let parsedGlobalFontFamily: string | undefined;
   let parsedGlobalTextColor: string | undefined;
   let parsedGlobalFontSize: string | undefined;
-  let parsedBookSettings = currentState.bookSettings;
-  let parsedBookLayouts = currentState.bookLayouts;
+  let parsedShotList = currentState.shotList;
   let shots: Shot[] = [];
 
   if (cleaned.startsWith('{') || cleaned.startsWith('[')) {
@@ -321,11 +320,8 @@ export function parseScriptToStoryboardState(
       parsedGlobalFontFamily = typeof obj.globalFontFamily === 'string' ? obj.globalFontFamily : undefined;
       parsedGlobalTextColor = typeof obj.globalTextColor === 'string' ? obj.globalTextColor : undefined;
       parsedGlobalFontSize = typeof obj.globalFontSize === 'string' ? obj.globalFontSize : undefined;
-      if (obj.bookSettings && typeof obj.bookSettings === 'object') {
-        parsedBookSettings = { ...currentState.bookSettings, ...(obj.bookSettings as Record<string, unknown>) };
-      }
-      if (obj.bookLayouts && typeof obj.bookLayouts === 'object') {
-        parsedBookLayouts = obj.bookLayouts as Record<string, 'image-left' | 'text-left'>;
+      if (obj.shotList && typeof obj.shotList === 'object') {
+        parsedShotList = { ...currentState.shotList, ...(obj.shotList as Record<string, unknown>) };
       }
 
       const rawList =
@@ -362,8 +358,7 @@ export function parseScriptToStoryboardState(
     globalFontFamily: parsedGlobalFontFamily ?? currentState.globalFontFamily,
     globalTextColor: parsedGlobalTextColor ?? currentState.globalTextColor,
     globalFontSize: parsedGlobalFontSize ?? currentState.globalFontSize,
-    bookSettings: parsedBookSettings,
-    bookLayouts: parsedBookLayouts,
+    shotList: parsedShotList,
     shots,
   };
 }

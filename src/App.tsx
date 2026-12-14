@@ -7,72 +7,147 @@ import { useMemo, useEffect } from 'react';
 import { Minus, Plus, Maximize, LayoutGrid } from 'lucide-react';
 import { Toolbar } from './components/Toolbar';
 import { StoryboardGrid } from './components/StoryboardGrid';
-import { BookLayout } from './components/BookLayout';
+import { ShotListView } from './components/ShotListView';
 import { useStore } from './store';
 
 export default function App() {
-  const shots = useStore(state => state.shots);
-  const zoomLevel = useStore(state => state.zoomLevel);
-  const setZoomLevel = useStore(state => state.setZoomLevel);
-  const currentView = useStore(state => state.currentView);
-  const theme = useStore(state => state.theme);
+  const shots = useStore((state) => state.shots);
+  const shotList = useStore((state) => state.shotList);
+  const zoomLevel = useStore((state) => state.zoomLevel);
+  const setZoomLevel = useStore((state) => state.setZoomLevel);
+  const currentView = useStore((state) => state.currentView);
+  const theme = useStore((state) => state.theme);
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.remove('light', 'dark');
-    
-    if (theme === 'system') {
-      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      root.classList.add(systemTheme);
-    } else {
-      root.classList.add(theme);
-    }
+    const applyTheme = () => {
+      root.classList.remove('light', 'dark');
+      if (theme === 'system') {
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        root.classList.add(systemTheme);
+      } else {
+        root.classList.add(theme);
+      }
+    };
+
+    applyTheme();
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = () => {
+      if (theme === 'system') applyTheme();
+    };
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
   }, [theme]);
-  
+
   const { estimatedRuntime, totalWordCount } = useMemo(() => {
     let totalWords = 0;
-    shots.forEach(shot => {
-      // Strip HTML tags (like <br>, <div>) from the rich text description
+    shots.forEach((shot) => {
       const text = shot.description.replace(/<[^>]*>?/gm, ' ');
-      const words = text.split(/\s+/).filter(w => w.length > 0);
+      const words = text.split(/\s+/).filter((w) => w.length > 0);
       totalWords += words.length;
     });
-    // 120 words per minute (narrator style) -> 2 words per second.
     const totalSeconds = Math.ceil(totalWords / 2);
     const m = Math.floor(totalSeconds / 60);
     const s = totalSeconds % 60;
     return {
       estimatedRuntime: `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`,
-      totalWordCount: totalWords
+      totalWordCount: totalWords,
     };
   }, [shots]);
 
+  const shotListSummary = useMemo(() => {
+    const list = shotList?.shots || [];
+    const captured = list.filter((s) => s.completed).length;
+    const locations = new Set(list.map((s) => s.location.trim()).filter(Boolean)).size;
+    return { total: list.length, captured, locations };
+  }, [shotList?.shots]);
+
   return (
-    <div className="font-sans text-text-primary h-[100dvh] w-full bg-bg-main selection:bg-blue-900/50 flex flex-col overflow-hidden">
+    <div className="font-sans text-text-primary h-[100dvh] w-full tactile-desk selection:bg-[#F96815]/20 flex flex-col overflow-hidden">
       <Toolbar />
-      {currentView === 'storyboard' ? <StoryboardGrid /> : <BookLayout />}
-      <footer className="bg-bg-sidebar border-t border-border px-4 sm:px-6 py-2 flex flex-col sm:flex-row sm:items-center justify-between shrink-0 gap-2 sm:gap-0">
-        <div className="flex flex-wrap items-center gap-3 sm:space-x-4">
-          <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-[#969696] uppercase tracking-tighter">Total Shots: <span className="text-slate-900 dark:text-[#E0E0E0] font-bold tabular-nums">{shots.filter(s => s.image).length}</span></div>
-          <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-[#969696] uppercase tracking-tighter">Est. Runtime: <span className="text-slate-900 dark:text-[#E0E0E0] font-bold tabular-nums">{estimatedRuntime}</span></div>
-          <div className="text-[9px] sm:text-[10px] text-slate-500 dark:text-[#969696] uppercase tracking-tighter">Word Count: <span className="text-slate-900 dark:text-[#E0E0E0] font-bold tabular-nums">{totalWordCount}</span></div>
-        </div>
-        <div className="hidden sm:flex items-center gap-1">
-           <button onClick={() => setZoomLevel(90)} className="text-slate-500 hover:text-slate-900 dark:text-[#969696] dark:hover:text-[#E0E0E0] p-1 transition-colors" title="Overview (90%)">
-             <LayoutGrid size={14} />
-           </button>
-           <button onClick={() => setZoomLevel(120)} className="text-slate-500 hover:text-slate-900 dark:text-[#969696] dark:hover:text-[#E0E0E0] p-1 transition-colors mr-1" title="Full Width (120%)">
-             <Maximize size={14} />
-           </button>
-           <div className="w-[1px] h-4 bg-slate-200 dark:bg-[#333] mx-1"></div>
-           <button onClick={() => setZoomLevel(Math.max(50, zoomLevel - 10))} className="text-slate-500 hover:text-slate-900 dark:text-[#969696] dark:hover:text-[#E0E0E0] p-1 transition-colors" title="Zoom Out">
-             <Minus size={14} />
-           </button>
-           <div className="text-[10px] text-slate-600 dark:text-[#969696] font-mono tabular-nums w-[40px] text-center select-none">{zoomLevel}%</div>
-           <button onClick={() => setZoomLevel(Math.min(200, zoomLevel + 10))} className="text-slate-500 hover:text-slate-900 dark:text-[#969696] dark:hover:text-[#E0E0E0] p-1 transition-colors" title="Zoom In">
-             <Plus size={14} />
-           </button>
-        </div>
+
+      {currentView === 'shotlist' && <ShotListView />}
+      {currentView === 'storyboard' && <StoryboardGrid />}
+
+      <footer className="tactile-bar border-t px-4 sm:px-6 py-2 flex flex-col sm:flex-row sm:items-center justify-between shrink-0 gap-2 sm:gap-0 relative z-20">
+        {currentView === 'shotlist' ? (
+          <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-[11px] text-[#5B6270] dark:text-[#949CA9]">
+            <div>
+              Shot List:{' '}
+              <span className="font-mono font-semibold tabular-nums text-[#111318] dark:text-[#F3F5F9]">
+                {shotListSummary.captured}/{shotListSummary.total}
+              </span>
+            </div>
+            <div>
+              Locations:{' '}
+              <span className="font-mono font-semibold tabular-nums text-[#111318] dark:text-[#F3F5F9]">
+                {shotListSummary.locations}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-[11px] text-[#5B6270] dark:text-[#949CA9]">
+            <div>
+              Shots:{' '}
+              <span className="font-mono font-semibold tabular-nums text-[#111318] dark:text-[#F3F5F9]">
+                {shots.filter((s) => s.image).length}
+              </span>
+            </div>
+            <div>
+              Est. Runtime:{' '}
+              <span className="font-mono font-semibold tabular-nums text-[#111318] dark:text-[#F3F5F9]">
+                {estimatedRuntime}
+              </span>
+            </div>
+            <div>
+              Words:{' '}
+              <span className="font-mono font-semibold tabular-nums text-[#111318] dark:text-[#F3F5F9]">
+                {totalWordCount}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {currentView !== 'shotlist' && (
+          <div className="hidden sm:flex items-center gap-1.5">
+            <div className="tactile-well p-0.5 rounded-xl flex items-center gap-0.5">
+              <button
+                onClick={() => setZoomLevel(90)}
+                className="p-1.5 rounded-lg text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-[#F3F5F9] hover:bg-white/75 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                title="Overview (90%)"
+              >
+                <LayoutGrid size={13} />
+              </button>
+              <button
+                onClick={() => setZoomLevel(120)}
+                className="p-1.5 rounded-lg text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-[#F3F5F9] hover:bg-white/75 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                title="Full Width (120%)"
+              >
+                <Maximize size={13} />
+              </button>
+            </div>
+
+            <div className="tactile-well p-0.5 rounded-xl flex items-center gap-0.5">
+              <button
+                onClick={() => setZoomLevel(Math.max(50, zoomLevel - 10))}
+                className="p-1.5 rounded-lg text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-[#F3F5F9] hover:bg-white/75 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                title="Zoom Out"
+              >
+                <Minus size={13} />
+              </button>
+              <div className="text-[11px] text-[#334155] dark:text-[#CBD2DF] font-mono font-medium tabular-nums w-[42px] text-center select-none">
+                {zoomLevel}%
+              </div>
+              <button
+                onClick={() => setZoomLevel(Math.min(200, zoomLevel + 10))}
+                className="p-1.5 rounded-lg text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-[#F3F5F9] hover:bg-white/75 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                title="Zoom In"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+        )}
       </footer>
     </div>
   );

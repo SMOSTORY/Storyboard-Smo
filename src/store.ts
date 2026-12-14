@@ -2,12 +2,20 @@ import { create } from 'zustand';
 import { persist, StateStorage, createJSONStorage } from 'zustand/middleware';
 import { get, set, del } from 'idb-keyval';
 import { v4 as uuidv4 } from 'uuid';
-import { Shot, StoryboardState, ThemeMode } from './types';
+import {
+  DocumentaryShot,
+  GearCategory,
+  Shot,
+  ShotListStateData,
+  StoryboardState,
+  ThemeMode,
+  ViewMode,
+} from './types';
 
 // Custom storage object for idb-keyval
 const storage: StateStorage = {
   getItem: async (name: string): Promise<string | null> => {
-    return (await get(name)) || null; // idb-keyval returns T | undefined, Zustand expects string | null
+    return (await get(name)) || null;
   },
   setItem: async (name: string, value: string): Promise<void> => {
     await set(name, value);
@@ -35,10 +43,8 @@ export interface StoryboardActions {
   setGlobalFontFamily: (font: string) => void;
   setGlobalTextColor: (color: string) => void;
   setGlobalFontSize: (size: string) => void;
-  
-  setCurrentView: (view: import('./types').ViewMode) => void;
-  setBookSettings: (settings: Partial<import('./types').BookSettings>) => void;
-  setBookLayout: (shotId: string, layout: 'image-left' | 'text-left') => void;
+
+  setCurrentView: (view: ViewMode) => void;
 
   addShot: (index: number) => void;
   addPage: () => void;
@@ -46,7 +52,26 @@ export interface StoryboardActions {
   updateShot: (id: string, updates: Partial<Shot>) => void;
   deleteShot: (id: string) => void;
   reorderShots: (startIndex: number, endIndex: number) => void;
-  
+
+  // Documentary Shot List Actions
+  setShotListScript: (script: string) => void;
+  setShotListTitle: (title: string) => void;
+  setGeneratedShotList: (payload: {
+    title: string;
+    summary: string;
+    detectedLanguage: string;
+    shots: Omit<DocumentaryShot, 'id' | 'completed'>[];
+    gearChecklist: GearCategory[];
+    productionTips: string[];
+  }) => void;
+  toggleDocumentaryShotCompleted: (id: string) => void;
+  updateDocumentaryShot: (id: string, updates: Partial<DocumentaryShot>) => void;
+  addDocumentaryShot: (shot?: Partial<DocumentaryShot>) => void;
+  deleteDocumentaryShot: (id: string) => void;
+  toggleGearItem: (key: string) => void;
+  clearShotList: () => void;
+  sendShotListToStoryboard: () => number;
+
   importState: (state: StoryboardState) => void;
   clearState: () => void;
 
@@ -69,7 +94,19 @@ export const createEmptyShot = (): Shot => ({
   },
 });
 
-export const APP_VERSION = '26.12.05';
+export const createEmptyShotList = (): ShotListStateData => ({
+  script: '',
+  title: '',
+  summary: '',
+  detectedLanguage: 'en',
+  shots: [],
+  gearChecklist: [],
+  checkedGear: {},
+  productionTips: [],
+  lastGeneratedAt: null,
+});
+
+export const APP_VERSION = '26.12.06';
 
 const defaultState: StoryboardState = {
   projectName: 'Project Name',
@@ -83,19 +120,8 @@ const defaultState: StoryboardState = {
   globalTextColor: '#BBBBBB',
   globalFontSize: '11px',
   shots: Array.from({ length: 8 }).map(createEmptyShot),
-  currentView: 'storyboard',
-  bookSettings: {
-    headlineFont: 'Uncial Antiqua',
-    bodyFont: 'Caudex',
-    paddingTop: 90,
-    paddingBottom: 40,
-    textPaddingCenterPercent: 5,
-    textPaddingEdgePercent: 5,
-    headlineMargin: 20,
-    headlineSize: 32,
-    bodySize: 16,
-  },
-  bookLayouts: {},
+  shotList: createEmptyShotList(),
+  currentView: 'shotlist',
   theme: 'system',
 };
 
@@ -111,11 +137,19 @@ const extractState = (state: State): StoryboardState => ({
   globalTextColor: state.globalTextColor,
   globalFontSize: state.globalFontSize,
   shots: state.shots,
+  shotList: state.shotList || createEmptyShotList(),
   currentView: state.currentView,
-  bookSettings: state.bookSettings,
-  bookLayouts: state.bookLayouts,
   theme: state.theme,
 });
+
+const TIME_LABELS: Record<string, string> = {
+  morning: 'Morning',
+  midday: 'Midday',
+  'golden-hour': 'Golden Hour',
+  evening: 'Evening',
+  night: 'Night',
+  flexible: 'Flexible',
+};
 
 export const useStore = create<Store>()(
   persist(
@@ -151,10 +185,8 @@ export const useStore = create<Store>()(
       setGlobalFontFamily: (globalFontFamily) => set({ globalFontFamily }),
       setGlobalTextColor: (globalTextColor) => set({ globalTextColor }),
       setGlobalFontSize: (globalFontSize) => set({ globalFontSize }),
-      
+
       setCurrentView: (currentView) => set({ currentView }),
-      setBookSettings: (settings) => set((state) => ({ bookSettings: { ...state.bookSettings, ...settings } })),
-      setBookLayout: (shotId, layout) => set((state) => ({ bookLayouts: { ...state.bookLayouts, [shotId]: layout } })),
 
       addShot: (index) => {
         get().saveHistory();
@@ -178,7 +210,6 @@ export const useStore = create<Store>()(
         set((state) => {
           const newShots = [...state.shots];
           newShots.splice(pageIndex * 8, 8);
-          // ensure at least one shot exists so we don't have empty board sometimes, but if empty, map to 8 shots
           if (newShots.length === 0) {
             newShots.push(...Array.from({ length: 8 }).map(createEmptyShot));
           }
@@ -209,9 +240,186 @@ export const useStore = create<Store>()(
         });
       },
 
+      setShotListScript: (script) =>
+        set((state) => ({
+          shotList: { ...(state.shotList || createEmptyShotList()), script },
+        })),
+
+      setShotListTitle: (title) =>
+        set((state) => ({
+          shotList: { ...(state.shotList || createEmptyShotList()), title },
+        })),
+
+      setGeneratedShotList: (payload) => {
+        get().saveHistory();
+        const mappedShots: DocumentaryShot[] = payload.shots.map((s, idx) => ({
+          ...s,
+          id: uuidv4(),
+          shotNumber: s.shotNumber || String(idx + 1).padStart(2, '0'),
+          equipment: Array.isArray(s.equipment) ? s.equipment : [],
+          estimatedMinutes: Number(s.estimatedMinutes) > 0 ? Number(s.estimatedMinutes) : 15,
+          completed: false,
+        }));
+        set((state) => {
+          const currentProjectName = state.projectName;
+          const shouldUpdateProjectName =
+            (!currentProjectName || currentProjectName === 'Project Name') && payload.title?.trim();
+          return {
+            projectName: shouldUpdateProjectName ? payload.title.trim() : currentProjectName,
+            shotList: {
+              ...(state.shotList || createEmptyShotList()),
+              title: payload.title || state.shotList?.title || 'Documentary Shot List',
+              summary: payload.summary || '',
+              detectedLanguage: payload.detectedLanguage || 'en',
+              shots: mappedShots,
+              gearChecklist: payload.gearChecklist || [],
+              checkedGear: {},
+              productionTips: payload.productionTips || [],
+              lastGeneratedAt: new Date().toISOString(),
+            },
+          };
+        });
+      },
+
+      toggleDocumentaryShotCompleted: (id) =>
+        set((state) => ({
+          shotList: {
+            ...(state.shotList || createEmptyShotList()),
+            shots: (state.shotList?.shots || []).map((s) =>
+              s.id === id ? { ...s, completed: !s.completed } : s
+            ),
+          },
+        })),
+
+      updateDocumentaryShot: (id, updates) =>
+        set((state) => ({
+          shotList: {
+            ...(state.shotList || createEmptyShotList()),
+            shots: (state.shotList?.shots || []).map((s) =>
+              s.id === id ? { ...s, ...updates } : s
+            ),
+          },
+        })),
+
+      addDocumentaryShot: (partial) => {
+        get().saveHistory();
+        set((state) => {
+          const currentList = state.shotList || createEmptyShotList();
+          const nextNum = String(currentList.shots.length + 1).padStart(2, '0');
+          const lastShot = currentList.shots[currentList.shots.length - 1];
+          const newShot: DocumentaryShot = {
+            id: uuidv4(),
+            shotNumber: nextNum,
+            scene: partial?.scene || lastShot?.scene || 'Scene 1',
+            sceneOrder: partial?.sceneOrder ?? lastShot?.sceneOrder ?? 1,
+            location: partial?.location || lastShot?.location || 'Location TBD',
+            timeOfDay: partial?.timeOfDay || 'flexible',
+            timeOfDayReason: partial?.timeOfDayReason || 'Manual entry',
+            footageType: partial?.footageType || 'b-roll',
+            shotSize: partial?.shotSize || 'MS',
+            focalLength: partial?.focalLength || '35mm',
+            cameraMovement: partial?.cameraMovement || 'Handheld',
+            description: partial?.description || 'Describe visual action and framing...',
+            audioNotes: partial?.audioNotes || 'Natural ambient sound',
+            lightingNotes: partial?.lightingNotes || 'Natural available light',
+            equipment: partial?.equipment || [],
+            priority: partial?.priority || 'recommended',
+            estimatedMinutes: partial?.estimatedMinutes ?? 15,
+            scriptExcerpt: partial?.scriptExcerpt || '',
+            completed: false,
+          };
+          return {
+            shotList: {
+              ...currentList,
+              shots: [...currentList.shots, newShot],
+            },
+          };
+        });
+      },
+
+      deleteDocumentaryShot: (id) => {
+        get().saveHistory();
+        set((state) => {
+          const currentList = state.shotList || createEmptyShotList();
+          const remaining = currentList.shots
+            .filter((s) => s.id !== id)
+            .map((s, idx) => ({ ...s, shotNumber: String(idx + 1).padStart(2, '0') }));
+          return {
+            shotList: {
+              ...currentList,
+              shots: remaining,
+            },
+          };
+        });
+      },
+
+      toggleGearItem: (key) =>
+        set((state) => {
+          const currentList = state.shotList || createEmptyShotList();
+          const checkedGear = { ...(currentList.checkedGear || {}) };
+          checkedGear[key] = !checkedGear[key];
+          return {
+            shotList: {
+              ...currentList,
+              checkedGear,
+            },
+          };
+        }),
+
+      clearShotList: () => {
+        get().saveHistory();
+        set({ shotList: createEmptyShotList() });
+      },
+
+      sendShotListToStoryboard: () => {
+        const state = get();
+        const docShots = state.shotList?.shots || [];
+        if (docShots.length === 0) return 0;
+
+        get().saveHistory();
+        const converted: Shot[] = docShots.map((d) => {
+          const timeTag = TIME_LABELS[d.timeOfDay] || d.timeOfDay;
+          const sceneHeader = `${d.scene} · ${d.location} (${timeTag})`;
+          const notesParts = [
+            d.audioNotes ? `Audio: ${d.audioNotes}` : '',
+            d.lightingNotes ? `Light: ${d.lightingNotes}` : '',
+            d.scriptExcerpt ? `"${d.scriptExcerpt}"` : '',
+          ].filter(Boolean);
+
+          return {
+            id: uuidv4(),
+            image: null,
+            sceneNumber: sceneHeader,
+            description: d.description,
+            metadata: {
+              shotType: d.shotSize || '',
+              cameraMovement: d.cameraMovement || '',
+              focalLength: d.focalLength || '',
+              dialogue: notesParts.join(' | '),
+            },
+          };
+        });
+
+        const paddedLength = Math.max(8, Math.ceil(converted.length / 8) * 8);
+        while (converted.length < paddedLength) {
+          converted.push(createEmptyShot());
+        }
+
+        set({
+          projectName: state.shotList.title?.trim() || state.projectName,
+          shots: converted,
+          currentView: 'storyboard',
+        });
+        return docShots.length;
+      },
+
       importState: (newState) => {
         get().saveHistory();
-        set({ ...newState, projectVersion: APP_VERSION });
+        set({
+          ...newState,
+          shotList: newState.shotList || get().shotList || createEmptyShotList(),
+          projectVersion: APP_VERSION,
+        });
       },
 
       clearState: () => {
@@ -222,17 +430,18 @@ export const useStore = create<Store>()(
           theme,
           currentView,
           shots: Array.from({ length: 8 }).map(createEmptyShot),
+          shotList: createEmptyShotList(),
         });
       },
 
       undo: () => {
         const state = get();
         if (state.past.length === 0) return;
-        
+
         const previous = state.past[state.past.length - 1];
         const newPast = state.past.slice(0, -1);
         const current = extractState(state);
-        
+
         set({
           ...previous,
           past: newPast,
@@ -243,11 +452,11 @@ export const useStore = create<Store>()(
       redo: () => {
         const state = get();
         if (state.future.length === 0) return;
-        
+
         const next = state.future[0];
         const newFuture = state.future.slice(1);
         const current = extractState(state);
-        
+
         set({
           ...next,
           past: [...state.past, current],
@@ -258,10 +467,24 @@ export const useStore = create<Store>()(
     {
       name: 'storyboard-storage',
       storage: createJSONStorage(() => storage),
-      // Don't persist undo/redo stacks, currentView (always start on Storyboard page), or projectVersion
       partialize: (state) => {
-        const { currentView, projectVersion, ...rest } = extractState(state);
+        const { projectVersion, ...rest } = extractState(state);
         return rest;
+      },
+      merge: (persistedState: any, currentState: Store) => {
+        if (!persistedState) return currentState;
+        const safeView: ViewMode =
+          persistedState.currentView === 'storyboard' ? 'storyboard' : 'shotlist';
+        return {
+          ...currentState,
+          ...persistedState,
+          currentView: safeView,
+          shotList: {
+            ...createEmptyShotList(),
+            ...(persistedState.shotList || {}),
+          },
+          projectVersion: APP_VERSION,
+        };
       },
     }
   )
@@ -290,23 +513,13 @@ export const isStoryboardUntouched = (state: StoryboardState): boolean => {
       );
     });
 
+  const isShotListEmpty =
+    !state.shotList?.script?.trim() && (!state.shotList?.shots || state.shotList.shots.length === 0);
+
   const isDefaultTypography =
     state.globalFontFamily === 'Roboto' &&
     state.globalTextColor.toUpperCase() === '#BBBBBB' &&
     state.globalFontSize === '11px';
 
-  const isDefaultBook =
-    Object.keys(state.bookLayouts || {}).length === 0 &&
-    state.bookSettings.headlineFont === 'Uncial Antiqua' &&
-    state.bookSettings.bodyFont === 'Caudex' &&
-    state.bookSettings.paddingTop === 90 &&
-    state.bookSettings.paddingBottom === 40 &&
-    state.bookSettings.textPaddingCenterPercent === 5 &&
-    state.bookSettings.textPaddingEdgePercent === 5 &&
-    state.bookSettings.headlineMargin === 20 &&
-    state.bookSettings.headlineSize === 32 &&
-    state.bookSettings.bodySize === 16;
-
-  return isDefaultMeta && areShotsEmpty && isDefaultTypography && isDefaultBook;
+  return isDefaultMeta && areShotsEmpty && isShotListEmpty && isDefaultTypography;
 };
-
