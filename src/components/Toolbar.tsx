@@ -1,5 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { useStore, isStoryboardUntouched } from '../store';
+import {
+  useStore,
+  isStoryboardUntouched,
+  APP_SEMVER,
+  APP_BUILD_DATE,
+  APP_BUILD_CODE,
+} from '../store';
 import {
   Undo2,
   Redo2,
@@ -34,26 +40,31 @@ import { exportPdf } from '../lib/export';
 import { exportShotListPdf } from '../lib/shotListExport';
 import { forceLatestUpdate } from '../lib/pwa';
 import { parseScriptToStoryboardState, GEMINI_SCRIPT_PROMPT } from '../lib/scriptImport';
+import {
+  extractTextFromScriptFile,
+  isScriptDocumentFile,
+  isStructuredProjectFile,
+  SCRIPT_DOCUMENT_ACCEPT,
+} from '../lib/scriptDocumentImport';
 import { PreviewMode } from './PreviewMode';
-import { BacklitToggleSwitch } from './TactileControls';
+import { BacklitToggleSwitch, TactileSelect } from './TactileControls';
 import { motion, AnimatePresence } from 'motion/react';
 
 export function Toolbar() {
-  const { undo, redo, past, future, clearState, importState, projectVersion } = useStore();
+  const { undo, redo, past, future, clearState, importState } = useStore();
   const state = useStore();
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [exportProgress, setExportProgress] = useState<{ current: number; total: number } | null>(null);
   const [isClearModalOpen, setIsClearModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [isScriptImportModalOpen, setIsScriptImportModalOpen] = useState(false);
-  const [scriptImportTab, setScriptImportTab] = useState<'file' | 'paste'>('file');
+  const [importMode, setImportMode] = useState<'script-doc' | 'project' | 'storyboard-table'>('script-doc');
+  const [storyboardTableInputTab, setStoryboardTableInputTab] = useState<'file' | 'paste'>('file');
   const [scriptPasteText, setScriptPasteText] = useState('');
-  const [scriptImportError, setScriptImportError] = useState<string | null>(null);
-  const [isScriptDropActive, setIsScriptDropActive] = useState(false);
   const [promptCopied, setPromptCopied] = useState(false);
   const [showPromptPreview, setShowPromptPreview] = useState(false);
   const [isImportDropActive, setIsImportDropActive] = useState(false);
+  const [isExtractingScriptDoc, setIsExtractingScriptDoc] = useState(false);
   const [isGlobalDragActive, setIsGlobalDragActive] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [isUpdatingApp, setIsUpdatingApp] = useState(false);
@@ -182,14 +193,12 @@ export function Toolbar() {
   }, [showToast]);
 
   const importRawText = useCallback(
-    (rawText: string, source: 'global' | 'import-modal' | 'script-modal') => {
+    (rawText: string, source: 'global' | 'import-modal') => {
       try {
         const nextState = parseScriptToStoryboardState(rawText, useStore.getState());
         importState(nextState);
         setImportError(null);
-        setScriptImportError(null);
         setIsImportModalOpen(false);
-        setIsScriptImportModalOpen(false);
         setScriptPasteText('');
         showToast(
           `Loaded "${nextState.projectName || 'Storyboard'}" (${nextState.shots.length} shots)`,
@@ -198,9 +207,7 @@ export function Toolbar() {
       } catch (err) {
         console.error('Failed to import storyboard/script', err);
         const msg = err instanceof Error ? err.message : 'Invalid file format.';
-        if (source === 'script-modal') {
-          setScriptImportError(msg);
-        } else if (source === 'import-modal') {
+        if (source === 'import-modal') {
           setImportError(msg);
         } else {
           showToast(msg, 'error');
@@ -210,25 +217,56 @@ export function Toolbar() {
     [importState, showToast]
   );
 
-  const processImportFile = useCallback(
-    (file: File, source: 'global' | 'import-modal' | 'script-modal' = 'global') => {
-      const lowerName = file.name.toLowerCase();
-      const isSupportedFile =
-        lowerName.endsWith('.json') ||
-        lowerName.endsWith('.csv') ||
-        file.type === 'application/json' ||
-        file.type === 'text/json' ||
-        file.type === 'text/csv' ||
-        file.type === 'application/csv' ||
-        file.type === 'application/vnd.ms-excel';
+  const processScriptDocumentFile = useCallback(
+    async (file: File, source: 'global' | 'import-modal' = 'global') => {
+      setIsExtractingScriptDoc(true);
+      setImportError(null);
+      if (source === 'global') {
+        showToast(`Reading "${file.name}"...`, 'success');
+      }
+      try {
+        const extractedText = await extractTextFromScriptFile(file);
+        const store = useStore.getState();
+        store.setShotListScript(extractedText);
+        if (!store.shotList.title?.trim()) {
+          const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+          if (baseName) {
+            store.setShotListTitle(baseName);
+          }
+        }
+        store.setCurrentView('shotlist');
+        setIsImportModalOpen(false);
+        window.dispatchEvent(
+          new CustomEvent('smostory:script-imported', { detail: { fileName: file.name } })
+        );
+        showToast(`Imported script from "${file.name}" into Shot List.`, 'success');
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : `Could not read "${file.name}".`;
+        if (source === 'import-modal') {
+          setImportError(msg);
+        } else {
+          showToast(msg, 'error');
+        }
+      } finally {
+        setIsExtractingScriptDoc(false);
+      }
+    },
+    [showToast]
+  );
 
-      if (!isSupportedFile) {
+  const processImportFile = useCallback(
+    (file: File, source: 'global' | 'import-modal' = 'global') => {
+      if (isScriptDocumentFile(file)) {
+        void processScriptDocumentFile(file, source);
+        return;
+      }
+
+      if (!isStructuredProjectFile(file)) {
         const errorMsg = file.type.startsWith('image/')
-          ? 'Please drop a .json or .csv file (drop images directly onto a shot card).'
-          : 'Invalid file type. Please choose a .json or .csv file.';
-        if (source === 'script-modal') {
-          setScriptImportError(errorMsg);
-        } else if (source === 'import-modal') {
+          ? 'Drop images directly onto a Storyboard shot card, or drop a script (.pdf, .docx, .doc, .pages, .txt) or project (.json, .csv).'
+          : 'Unsupported file type. Drop a script (.pdf, .docx, .doc, .pages, .txt) or a project/table (.json, .csv).';
+        if (source === 'import-modal') {
           setImportError(errorMsg);
         } else {
           showToast(errorMsg, 'error');
@@ -243,7 +281,7 @@ export function Toolbar() {
       };
       reader.readAsText(file);
     },
-    [importRawText, showToast]
+    [importRawText, processScriptDocumentFile, showToast]
   );
 
   const handleCopyGeminiPrompt = useCallback(async () => {
@@ -323,7 +361,6 @@ export function Toolbar() {
         setIsExportModalOpen(false);
         setIsClearModalOpen(false);
         setIsImportModalOpen(false);
-        setIsScriptImportModalOpen(false);
         setIsPreviewOpen(false);
       }
     }
@@ -345,7 +382,7 @@ export function Toolbar() {
       if (!isNonImageFileDrag(e.dataTransfer)) return;
       e.preventDefault();
       dragCounterRef.current += 1;
-      if (!isImportModalOpen && !isScriptImportModalOpen) {
+      if (!isImportModalOpen) {
         setIsGlobalDragActive(true);
       }
     };
@@ -399,7 +436,7 @@ export function Toolbar() {
         window.clearTimeout(toastTimeoutRef.current);
       }
     };
-  }, [isImportModalOpen, isScriptImportModalOpen, processImportFile]);
+  }, [isImportModalOpen, processImportFile]);
 
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -408,10 +445,10 @@ export function Toolbar() {
     e.target.value = '';
   };
 
-  const handleScriptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleScriptDocFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    processImportFile(file, 'script-modal');
+    void processScriptDocumentFile(file, isImportModalOpen ? 'import-modal' : 'global');
     e.target.value = '';
   };
 
@@ -464,29 +501,16 @@ export function Toolbar() {
                   onClick={() => {
                     setIsFileMenuOpen(false);
                     setImportError(null);
+                    setImportMode(state.currentView === 'shotlist' ? 'script-doc' : 'project');
                     setIsImportModalOpen(true);
                   }}
                   className="w-full text-left px-4 py-2.5 text-sm text-[#1A1E26] dark:text-[#EEF1F6] hover:bg-slate-900/5 dark:hover:bg-white/5 flex justify-between items-center cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-3">
                     <Upload size={16} className="text-[#5B6270] dark:text-[#949CA9]" />
-                    <span>Import Project</span>
+                    <span>Import...</span>
                   </div>
-                  <span className="text-[#848C9B] dark:text-[#69717E] text-[11px] font-mono">Drop .json</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setIsFileMenuOpen(false);
-                    setScriptImportError(null);
-                    setIsScriptImportModalOpen(true);
-                  }}
-                  className="w-full text-left px-4 py-2.5 text-sm text-[#1A1E26] dark:text-[#EEF1F6] hover:bg-slate-900/5 dark:hover:bg-white/5 flex justify-between items-center cursor-pointer transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <FileText size={16} className="text-[#5B6270] dark:text-[#949CA9]" />
-                    <span>Script Import</span>
-                  </div>
-                  <span className="text-[#848C9B] dark:text-[#69717E] text-[11px] font-mono">JSON / CSV</span>
+                  <span className="text-[#848C9B] dark:text-[#69717E] text-[11px] font-mono">Doc · PDF · JSON</span>
                 </button>
                 <button
                   onClick={() => {
@@ -548,10 +572,10 @@ export function Toolbar() {
           )}
         </div>
 
-        {/* Center: Tactile Recessed 2-Way Mode Switcher */}
+        {/* Center: Tactile Recessed 2-Way Mode Switcher (Desktop Only) */}
         <nav
           aria-label="Workspace View"
-          className="tactile-well p-1 rounded-2xl flex items-center gap-1 shrink-0"
+          className="hidden md:flex tactile-well p-1 rounded-2xl items-center gap-1 shrink-0"
         >
           {(
             [
@@ -572,7 +596,7 @@ export function Toolbar() {
                 }`}
               >
                 <Icon size={14} className={active ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''} />
-                <span className="hidden xs:inline sm:inline">{label}</span>
+                <span>{label}</span>
               </button>
             );
           })}
@@ -648,9 +672,9 @@ export function Toolbar() {
       <input
         ref={scriptFileInputRef}
         type="file"
-        accept=".json,.csv,application/json,text/csv"
+        accept={SCRIPT_DOCUMENT_ACCEPT}
         className="hidden"
-        onChange={handleScriptFileChange}
+        onChange={handleScriptDocFileChange}
       />
 
       {/* Tactile Slide-Out Sidebar */}
@@ -703,42 +727,45 @@ export function Toolbar() {
                   <div className="tactile-divider mx-5 mb-2" />
 
                   <div className="flex flex-col px-3 py-1 gap-1">
-                    <button
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        state.setCurrentView('shotlist');
-                      }}
-                      className={`flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all w-full text-left cursor-pointer ${
-                        state.currentView === 'shotlist'
-                          ? 'tactile-segment-active'
-                          : 'text-[#475569] dark:text-[#A3ACB9] hover:bg-slate-900/5 dark:hover:bg-white/5'
-                      }`}
-                    >
-                      <ListChecks
-                        size={18}
-                        className={state.currentView === 'shotlist' ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''}
-                      />
-                      <span>Documentary Shot List</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        state.setCurrentView('storyboard');
-                      }}
-                      className={`flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all w-full text-left cursor-pointer ${
-                        state.currentView === 'storyboard'
-                          ? 'tactile-segment-active'
-                          : 'text-[#475569] dark:text-[#A3ACB9] hover:bg-slate-900/5 dark:hover:bg-white/5'
-                      }`}
-                    >
-                      <LayoutTemplate
-                        size={18}
-                        className={state.currentView === 'storyboard' ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''}
-                      />
-                      <span>Storyboard</span>
-                    </button>
+                    {/* Mobile-Only View Switcher Links */}
+                    <div className="flex flex-col gap-1 md:hidden">
+                      <button
+                        onClick={() => {
+                          setIsMobileMenuOpen(false);
+                          state.setCurrentView('shotlist');
+                        }}
+                        className={`flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all w-full text-left cursor-pointer ${
+                          state.currentView === 'shotlist'
+                            ? 'tactile-segment-active'
+                            : 'text-[#475569] dark:text-[#A3ACB9] hover:bg-slate-900/5 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        <ListChecks
+                          size={18}
+                          className={state.currentView === 'shotlist' ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''}
+                        />
+                        <span>Documentary Shot List</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIsMobileMenuOpen(false);
+                          state.setCurrentView('storyboard');
+                        }}
+                        className={`flex items-center gap-3.5 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all w-full text-left cursor-pointer ${
+                          state.currentView === 'storyboard'
+                            ? 'tactile-segment-active'
+                            : 'text-[#475569] dark:text-[#A3ACB9] hover:bg-slate-900/5 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        <LayoutTemplate
+                          size={18}
+                          className={state.currentView === 'storyboard' ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''}
+                        />
+                        <span>Storyboard</span>
+                      </button>
 
-                    <div className="tactile-divider my-2 mx-2" />
+                      <div className="tactile-divider my-2 mx-2" />
+                    </div>
 
                     <button
                       onClick={() => setSidebarView('storyboard-settings')}
@@ -800,24 +827,13 @@ export function Toolbar() {
                       </button>
                     </div>
 
-                    <div className="flex flex-col gap-2">
-                      <button
-                        onClick={() => setIsShortcutModalOpen(true)}
-                        className="tactile-btn flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-                      >
-                        <Keyboard size={14} />
-                        <span>Keyboard Shortcuts</span>
-                      </button>
-                      <button
-                        onClick={handleForceLatestUpdate}
-                        disabled={isUpdatingApp}
-                        className="tactile-btn flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-60"
-                        title="Clear cached app files and load the latest deployed version"
-                      >
-                        <RefreshCw size={14} className={isUpdatingApp ? 'animate-spin text-[#F45E14]' : ''} />
-                        <span>{isUpdatingApp ? 'Installing Update...' : 'Force Latest Update'}</span>
-                      </button>
-                    </div>
+                    <button
+                      onClick={() => setIsShortcutModalOpen(true)}
+                      className="tactile-btn flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+                    >
+                      <Keyboard size={14} />
+                      <span>Keyboard Shortcuts</span>
+                    </button>
                   </div>
                 </>
               )}
@@ -840,7 +856,7 @@ export function Toolbar() {
                           SMOSTORY
                         </span>
                         <span className="text-[10px] font-mono font-semibold tabular-nums text-[#3D200A]/80 dark:text-[#FFD6B0]/80">
-                          v{projectVersion}
+                          v{APP_SEMVER}
                         </span>
                       </div>
                       <div className="bg-white dark:bg-[#161920] rounded-[20px] p-5 flex flex-col items-center text-center">
@@ -864,7 +880,13 @@ export function Toolbar() {
                       <div className="py-3 flex items-center justify-between">
                         <span className="text-xs font-medium text-[#5B6270] dark:text-[#949CA9]">Version</span>
                         <span className="text-xs font-mono font-semibold tabular-nums text-[#111318] dark:text-[#F3F5F9]">
-                          {projectVersion}
+                          {APP_SEMVER}
+                        </span>
+                      </div>
+                      <div className="py-3 flex items-center justify-between">
+                        <span className="text-xs font-medium text-[#5B6270] dark:text-[#949CA9]">Build</span>
+                        <span className="text-xs font-mono font-semibold tabular-nums text-[#111318] dark:text-[#F3F5F9]">
+                          {APP_BUILD_DATE} ({APP_BUILD_CODE})
                         </span>
                       </div>
                       <div className="py-3 flex items-center justify-between gap-3">
@@ -912,43 +934,47 @@ export function Toolbar() {
                   <div className="p-5 flex flex-col gap-5 overflow-y-auto custom-scrollbar">
                     <div className="flex flex-col gap-2">
                       <label className="text-xs font-semibold text-[#334155] dark:text-[#DCE2EC]">Font Family</label>
-                      <select
+                      <TactileSelect
                         value={state.globalFontFamily || 'Roboto'}
-                        onChange={(e) => state.setGlobalFontFamily(e.target.value)}
-                        className="tactile-input rounded-xl px-3 py-2 text-sm cursor-pointer"
-                      >
-                        <option value="Roboto">Roboto</option>
-                        <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
-                        <option value="Open Sans">Open Sans</option>
-                        <option value="Lato">Lato</option>
-                        <option value="Montserrat">Montserrat</option>
-                      </select>
+                        onChange={(val) => state.setGlobalFontFamily(val)}
+                        ariaLabel="Font Family"
+                        fullWidth
+                        options={[
+                          { value: 'Roboto', label: 'Roboto' },
+                          { value: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans' },
+                          { value: 'Open Sans', label: 'Open Sans' },
+                          { value: 'Lato', label: 'Lato' },
+                          { value: 'Montserrat', label: 'Montserrat' },
+                        ]}
+                      />
                     </div>
 
                     <div className="flex flex-col gap-2">
                       <label className="text-xs font-semibold text-[#334155] dark:text-[#DCE2EC]">Font Size</label>
-                      <select
+                      <TactileSelect
                         value={state.globalFontSize || '11px'}
-                        onChange={(e) => state.setGlobalFontSize(e.target.value)}
-                        className="tactile-input rounded-xl px-3 py-2 text-sm cursor-pointer"
-                      >
-                        <option value="9px">9px (Small)</option>
-                        <option value="10px">10px (Normal)</option>
-                        <option value="11px">11px (Default)</option>
-                        <option value="12px">12px (Large)</option>
-                        <option value="13px">13px (Extra Large)</option>
-                        <option value="14px">14px (Huge)</option>
-                      </select>
+                        onChange={(val) => state.setGlobalFontSize(val)}
+                        ariaLabel="Font Size"
+                        fullWidth
+                        options={[
+                          { value: '9px', label: '9px (Small)' },
+                          { value: '10px', label: '10px (Normal)' },
+                          { value: '11px', label: '11px (Default)' },
+                          { value: '12px', label: '12px (Large)' },
+                          { value: '13px', label: '13px (Extra Large)' },
+                          { value: '14px', label: '14px (Huge)' },
+                        ]}
+                      />
                     </div>
 
                     <div className="flex flex-col gap-2">
                       <label className="text-xs font-semibold text-[#334155] dark:text-[#DCE2EC]">Text Color</label>
-                      <div className="tactile-input flex items-center gap-3 rounded-xl px-3 py-1.5">
+                      <div className="tactile-input h-9 flex items-center gap-3 rounded-xl px-3">
                         <input
                           type="color"
                           value={state.globalTextColor || '#bbbbbb'}
                           onChange={(e) => state.setGlobalTextColor(e.target.value)}
-                          className="w-7 h-7 p-0 border-0 rounded cursor-pointer bg-transparent shrink-0"
+                          className="w-6 h-6 p-0 border-0 rounded cursor-pointer bg-transparent shrink-0"
                         />
                         <span className="text-xs font-mono uppercase">{state.globalTextColor || '#BBBBBB'}</span>
                       </div>
@@ -1088,74 +1114,299 @@ export function Toolbar() {
         </div>
       )}
 
-      {/* Import Project Modal */}
+      {/* Unified Import Studio Modal */}
       {isImportModalOpen && (
         <div
           className="fixed inset-0 z-[100] bg-slate-950/45 dark:bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs"
           onClick={() => setIsImportModalOpen(false)}
         >
           <div
-            className="tactile-panel rounded-2xl p-6 w-full max-w-md flex flex-col"
+            className="tactile-panel rounded-2xl p-6 w-full max-w-xl flex flex-col max-h-[90vh] overflow-y-auto custom-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9] flex items-center gap-2">
-                <FileJson size={18} className="text-[#F45E14] dark:text-[#FF7B29]" />
-                Import Project
-              </h2>
+              <div>
+                <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9] flex items-center gap-2">
+                  <Upload size={18} className="text-[#F45E14] dark:text-[#FF7B29]" />
+                  Import into Storyboarder
+                </h2>
+                <p className="text-xs text-[#5B6270] dark:text-[#949CA9] mt-0.5">
+                  Choose what you want to bring in — or simply drop any supported file anywhere on the app.
+                </p>
+              </div>
               <button
                 onClick={() => setIsImportModalOpen(false)}
-                className="tactile-btn p-1.5 rounded-xl cursor-pointer"
+                className="tactile-btn p-1.5 rounded-xl cursor-pointer shrink-0"
               >
                 <X size={15} />
               </button>
             </div>
 
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              onDragEnter={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsImportDropActive(true);
-              }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsImportDropActive(true);
-              }}
-              onDragLeave={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsImportDropActive(false);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsImportDropActive(false);
-                const file = e.dataTransfer.files?.[0];
-                if (file) {
-                  processImportFile(file, 'import-modal');
-                }
-              }}
-              className={`tactile-well rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all border-2 border-dashed ${
-                isImportDropActive
-                  ? 'border-[#F45E14] scale-[1.01]'
-                  : 'border-[#CBD2DE] dark:border-[#343B4A]'
-              }`}
-            >
-              <div className="tactile-btn w-12 h-12 rounded-2xl flex items-center justify-center mb-3 text-[#F45E14] dark:text-[#FF7B29]">
-                <Upload size={20} />
-              </div>
-              <p className="text-sm font-semibold text-[#111318] dark:text-[#F3F5F9] mb-1">
-                Drag &amp; drop your exported .json file here
-              </p>
-              <p className="text-xs text-[#5B6270] dark:text-[#949CA9]">
-                or click to browse from your device
-              </p>
+            {/* 3-Way Import Type Selector */}
+            <div className="tactile-well p-1 rounded-2xl grid grid-cols-3 gap-1 mb-4">
+              {(
+                [
+                  { id: 'script-doc', label: 'Script Doc', icon: FileText },
+                  { id: 'project', label: 'Saved Project', icon: FileJson },
+                  { id: 'storyboard-table', label: 'Storyboard Table', icon: LayoutTemplate },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => {
+                const active = importMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setImportMode(id);
+                      setImportError(null);
+                    }}
+                    className={`py-2 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                      active
+                        ? 'tactile-segment-active'
+                        : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon size={13} className={active ? 'text-[#F45E14] dark:text-[#FF7B29]' : ''} />
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
             </div>
 
+            {/* Mode 1: Written Script Document (Word, Apple Pages, PDF, TXT) */}
+            {importMode === 'script-doc' && (
+              <div className="flex flex-col gap-4">
+                <p className="text-xs text-[#475569] dark:text-[#A3ACB9] leading-relaxed">
+                  Import a written documentary script from <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">Word (.docx / .doc), Apple Pages (.pages), PDF, or plain text</span>. It loads directly into the <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">Shot List</span> studio so you can generate a grouped shot list from it.
+                </p>
+
+                <div
+                  onClick={() => !isExtractingScriptDoc && scriptFileInputRef.current?.click()}
+                  onDragEnter={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsImportDropActive(true);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsImportDropActive(true);
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsImportDropActive(false);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsImportDropActive(false);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) {
+                      processImportFile(file, 'import-modal');
+                    }
+                  }}
+                  className={`tactile-well rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all border-2 border-dashed ${
+                    isImportDropActive
+                      ? 'border-[#F45E14] scale-[1.01]'
+                      : 'border-[#CBD2DE] dark:border-[#343B4A]'
+                  }`}
+                >
+                  <div className="tactile-btn w-12 h-12 rounded-2xl flex items-center justify-center mb-3 text-[#F45E14] dark:text-[#FF7B29]">
+                    <FileText size={21} className={isExtractingScriptDoc ? 'animate-pulse' : ''} />
+                  </div>
+                  <p className="text-sm font-semibold text-[#111318] dark:text-[#F3F5F9] mb-1">
+                    {isExtractingScriptDoc
+                      ? 'Extracting text from your script...'
+                      : 'Drop your Word, Apple Pages, or PDF script here'}
+                  </p>
+                  <p className="text-xs text-[#5B6270] dark:text-[#949CA9]">
+                    Supports .pdf, .docx, .doc, .pages, .rtf, and .txt — or click to browse
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Mode 2: Saved Storyboarder Project (.json) */}
+            {importMode === 'project' && (
+              <div className="flex flex-col gap-4">
+                <p className="text-xs text-[#475569] dark:text-[#A3ACB9] leading-relaxed">
+                  Restore a saved <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">Storyboarder project backup (.json)</span> that you previously exported with <span className="font-mono font-semibold">Save &amp; Download (⌘S)</span> — including your Shot List, Storyboard frames, and images.
+                </p>
+
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragEnter={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsImportDropActive(true);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsImportDropActive(true);
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsImportDropActive(false);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsImportDropActive(false);
+                    const file = e.dataTransfer.files?.[0];
+                    if (file) {
+                      processImportFile(file, 'import-modal');
+                    }
+                  }}
+                  className={`tactile-well rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all border-2 border-dashed ${
+                    isImportDropActive
+                      ? 'border-[#F45E14] scale-[1.01]'
+                      : 'border-[#CBD2DE] dark:border-[#343B4A]'
+                  }`}
+                >
+                  <div className="tactile-btn w-12 h-12 rounded-2xl flex items-center justify-center mb-3 text-[#F45E14] dark:text-[#FF7B29]">
+                    <FileJson size={21} />
+                  </div>
+                  <p className="text-sm font-semibold text-[#111318] dark:text-[#F3F5F9] mb-1">
+                    Drag &amp; drop your exported .json project here
+                  </p>
+                  <p className="text-xs text-[#5B6270] dark:text-[#949CA9]">
+                    or click to choose a saved project file from your device
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Mode 3: Structured Storyboard Table (CSV / JSON -> Storyboard Cards) */}
+            {importMode === 'storyboard-table' && (
+              <div className="flex flex-col gap-3.5">
+                <p className="text-xs text-[#475569] dark:text-[#A3ACB9] leading-relaxed">
+                  Already have a shot table in a spreadsheet (<span className="font-mono font-semibold">.csv</span>) or formatted by an external AI tool (<span className="font-mono font-semibold">.json</span>)? Use this to <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">auto-fill Storyboard cards</span> with scenes, descriptions, lenses, and dialogue in one click.
+                </p>
+
+                <div className="tactile-well p-3.5 rounded-2xl flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-col">
+                      <span className="text-xs font-semibold text-[#111318] dark:text-[#F3F5F9]">
+                        Need a JSON/CSV template for ChatGPT or Gemini?
+                      </span>
+                      <span className="text-[11px] text-[#5B6270] dark:text-[#949CA9]">
+                        Copy this prompt to convert any script into a Storyboarder-ready table.
+                      </span>
+                    </div>
+                    <button
+                      onClick={handleCopyGeminiPrompt}
+                      className="tactile-btn-ink shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    >
+                      {promptCopied ? <Check size={13} /> : <Copy size={13} />}
+                      <span>{promptCopied ? 'Copied' : 'Copy Prompt'}</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPromptPreview(!showPromptPreview)}
+                    className="self-start text-[11px] font-semibold text-[#F45E14] dark:text-[#FF7B29] hover:underline cursor-pointer"
+                  >
+                    {showPromptPreview ? 'Hide prompt template' : 'Preview prompt template'}
+                  </button>
+                  {showPromptPreview && (
+                    <pre className="p-2.5 rounded-xl bg-white dark:bg-[#101319] border border-[#DCE2EC] dark:border-[#262B35] text-[10px] font-mono text-[#334155] dark:text-[#CBD2DF] overflow-x-auto max-h-36 whitespace-pre-wrap custom-scrollbar">
+                      {GEMINI_SCRIPT_PROMPT}
+                    </pre>
+                  )}
+                </div>
+
+                <div className="tactile-well flex p-1 rounded-2xl gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStoryboardTableInputTab('file');
+                      setImportError(null);
+                    }}
+                    className={`flex-1 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                      storyboardTableInputTab === 'file'
+                        ? 'tactile-segment-active'
+                        : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
+                    }`}
+                  >
+                    Upload / Drop CSV or JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStoryboardTableInputTab('paste');
+                      setImportError(null);
+                    }}
+                    className={`flex-1 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                      storyboardTableInputTab === 'paste'
+                        ? 'tactile-segment-active'
+                        : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
+                    }`}
+                  >
+                    Paste Table Data
+                  </button>
+                </div>
+
+                {storyboardTableInputTab === 'file' ? (
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsImportDropActive(true);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsImportDropActive(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsImportDropActive(false);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setIsImportDropActive(false);
+                      const file = e.dataTransfer.files?.[0];
+                      if (file) {
+                        processImportFile(file, 'import-modal');
+                      }
+                    }}
+                    className={`tactile-well rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all border-2 border-dashed ${
+                      isImportDropActive
+                        ? 'border-[#F45E14] scale-[1.01]'
+                        : 'border-[#CBD2DE] dark:border-[#343B4A]'
+                    }`}
+                  >
+                    <div className="tactile-btn w-11 h-11 rounded-xl flex items-center justify-center mb-2.5 text-[#F45E14] dark:text-[#FF7B29]">
+                      <Upload size={19} />
+                    </div>
+                    <p className="text-sm font-semibold text-[#111318] dark:text-[#F3F5F9] mb-1">
+                      Drag &amp; drop a .csv or .json shot table
+                    </p>
+                    <p className="text-xs text-[#5B6270] dark:text-[#949CA9]">
+                      or click to browse from your device
+                    </p>
+                  </div>
+                ) : (
+                  <textarea
+                    rows={6}
+                    value={scriptPasteText}
+                    onChange={(e) => setScriptPasteText(e.target.value)}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    placeholder={'Paste your CSV or JSON shot table here...'}
+                    className="tactile-input w-full rounded-2xl p-3 text-xs font-mono resize-y"
+                  />
+                )}
+              </div>
+            )}
+
             {importError && (
-              <div className="mt-3 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300">
+              <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300">
                 {importError}
               </div>
             )}
@@ -1163,184 +1414,22 @@ export function Toolbar() {
             <div className="tactile-well mt-4 px-3.5 py-2.5 rounded-xl flex items-start gap-2.5">
               <Info size={14} className="text-[#F45E14] dark:text-[#FF7B29] shrink-0 mt-0.5" />
               <p className="text-xs text-[#5B6270] dark:text-[#949CA9] leading-relaxed">
-                <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">Tip:</span> You can also drag and drop your exported <span className="font-mono">.json</span> or <span className="font-mono">.csv</span> file directly anywhere onto the app window.
+                <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">Shortcut:</span> You can drag &amp; drop any script (<span className="font-mono">.pdf, .docx, .doc, .pages, .txt</span>) or project (<span className="font-mono">.json, .csv</span>) anywhere onto the app window—no menu needed.
               </p>
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex justify-end gap-2">
               <button
+                type="button"
                 onClick={() => setIsImportModalOpen(false)}
                 className="tactile-btn px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Script Import Modal (JSON / CSV + Gemini Prompt) */}
-      {isScriptImportModalOpen && (
-        <div
-          className="fixed inset-0 z-[100] bg-slate-950/45 dark:bg-black/65 flex items-center justify-center p-4 backdrop-blur-xs"
-          onClick={() => setIsScriptImportModalOpen(false)}
-        >
-          <div
-            className="tactile-panel rounded-2xl p-6 w-full max-w-lg flex flex-col max-h-[90vh] overflow-y-auto custom-scrollbar"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between mb-3.5">
-              <h2 className="text-base font-bold text-[#111318] dark:text-[#F3F5F9] flex items-center gap-2">
-                <FileText size={18} className="text-[#F45E14] dark:text-[#FF7B29]" />
-                Import Structured Script (JSON / CSV)
-              </h2>
-              <button
-                onClick={() => setIsScriptImportModalOpen(false)}
-                className="tactile-btn p-1.5 rounded-xl cursor-pointer"
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#5B6270] dark:text-[#949CA9] mb-4 leading-relaxed">
-              Import an existing <span className="font-mono font-semibold">.json</span> or <span className="font-mono font-semibold">.csv</span> breakdown into Storyboard cards, or use the built-in <span className="font-semibold text-[#111318] dark:text-[#F3F5F9]">Shot List</span> tab for direct AI generation.
-            </p>
-
-            <div className="tactile-well mb-4 p-3.5 rounded-2xl flex flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-[#111318] dark:text-[#F3F5F9]">
-                    External AI formatting prompt
-                  </span>
-                  <span className="text-[11px] text-[#5B6270] dark:text-[#949CA9]">
-                    Copy this template if you prefer formatting JSON manually.
-                  </span>
-                </div>
-                <button
-                  onClick={handleCopyGeminiPrompt}
-                  className="tactile-btn-ink shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
-                >
-                  {promptCopied ? <Check size={13} /> : <Copy size={13} />}
-                  <span>{promptCopied ? 'Copied' : 'Copy Prompt'}</span>
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPromptPreview(!showPromptPreview)}
-                className="self-start text-[11px] font-semibold text-[#F45E14] dark:text-[#FF7B29] hover:underline cursor-pointer"
-              >
-                {showPromptPreview ? 'Hide prompt template' : 'Preview prompt template'}
-              </button>
-              {showPromptPreview && (
-                <pre className="p-2.5 rounded-xl bg-white dark:bg-[#101319] border border-[#DCE2EC] dark:border-[#262B35] text-[10px] font-mono text-[#334155] dark:text-[#CBD2DF] overflow-x-auto max-h-40 whitespace-pre-wrap custom-scrollbar">
-                  {GEMINI_SCRIPT_PROMPT}
-                </pre>
-              )}
-            </div>
-
-            <div className="tactile-well flex p-1 rounded-2xl gap-1 mb-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setScriptImportTab('file');
-                  setScriptImportError(null);
-                }}
-                className={`flex-1 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  scriptImportTab === 'file'
-                    ? 'tactile-segment-active'
-                    : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
-                }`}
-              >
-                Upload / Drop File
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setScriptImportTab('paste');
-                  setScriptImportError(null);
-                }}
-                className={`flex-1 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  scriptImportTab === 'paste'
-                    ? 'tactile-segment-active'
-                    : 'text-[#5B6270] hover:text-[#111318] dark:text-[#949CA9] dark:hover:text-white'
-                }`}
-              >
-                Paste JSON / CSV
-              </button>
-            </div>
-
-            {scriptImportTab === 'file' ? (
-              <div
-                onClick={() => scriptFileInputRef.current?.click()}
-                onDragEnter={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsScriptDropActive(true);
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsScriptDropActive(true);
-                }}
-                onDragLeave={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsScriptDropActive(false);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsScriptDropActive(false);
-                  const file = e.dataTransfer.files?.[0];
-                  if (file) {
-                    processImportFile(file, 'script-modal');
-                  }
-                }}
-                className={`tactile-well rounded-2xl p-7 flex flex-col items-center justify-center text-center cursor-pointer transition-all border-2 border-dashed ${
-                  isScriptDropActive
-                    ? 'border-[#F45E14] scale-[1.01]'
-                    : 'border-[#CBD2DE] dark:border-[#343B4A]'
-                }`}
-              >
-                <div className="tactile-btn w-11 h-11 rounded-xl flex items-center justify-center mb-2.5 text-[#F45E14] dark:text-[#FF7B29]">
-                  <Upload size={19} />
-                </div>
-                <p className="text-sm font-semibold text-[#111318] dark:text-[#F3F5F9] mb-1">
-                  Drag &amp; drop a .json or .csv file
-                </p>
-                <p className="text-xs text-[#5B6270] dark:text-[#949CA9]">
-                  or click to choose from your device
-                </p>
-              </div>
-            ) : (
-              <textarea
-                rows={7}
-                value={scriptPasteText}
-                onChange={(e) => setScriptPasteText(e.target.value)}
-                onKeyDown={(e) => e.stopPropagation()}
-                placeholder={'Paste JSON or CSV output here...'}
-                className="tactile-input w-full rounded-2xl p-3 text-xs font-mono resize-y"
-              />
-            )}
-
-            {scriptImportError && (
-              <div className="mt-3 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300">
-                {scriptImportError}
-              </div>
-            )}
-
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsScriptImportModalOpen(false)}
-                className="tactile-btn px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
-              >
-                Cancel
-              </button>
-              {scriptImportTab === 'paste' && (
+              {importMode === 'storyboard-table' && storyboardTableInputTab === 'paste' && (
                 <button
                   type="button"
-                  onClick={() => importRawText(scriptPasteText, 'script-modal')}
+                  onClick={() => importRawText(scriptPasteText, 'import-modal')}
                   disabled={!scriptPasteText.trim()}
                   className="tactile-btn-primary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
@@ -1373,13 +1462,13 @@ export function Toolbar() {
         >
           <div className="tactile-panel border-2 border-dashed border-[#F45E14] rounded-3xl px-10 py-12 max-w-md w-full flex flex-col items-center text-center pointer-events-none">
             <div className="tactile-btn w-14 h-14 rounded-2xl text-[#F45E14] dark:text-[#FF7B29] flex items-center justify-center mb-4">
-              <FileJson size={28} />
+              <Upload size={28} />
             </div>
             <h2 className="text-lg font-bold text-[#111318] dark:text-[#F3F5F9] mb-1.5">
-              Drop to Import Project
+              Drop to Import
             </h2>
-            <p className="text-sm text-[#5B6270] dark:text-[#949CA9]">
-              Release your <span className="font-mono">.json</span> or <span className="font-mono">.csv</span> file to load it into Storyboarder
+            <p className="text-sm text-[#5B6270] dark:text-[#949CA9] leading-relaxed">
+              Drop a script (<span className="font-mono">.pdf, .docx, .doc, .pages, .txt</span>) for Shot List, or a saved project / table (<span className="font-mono">.json, .csv</span>)
             </p>
           </div>
         </div>

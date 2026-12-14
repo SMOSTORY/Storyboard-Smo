@@ -106,7 +106,14 @@ export const createEmptyShotList = (): ShotListStateData => ({
   lastGeneratedAt: null,
 });
 
-export const APP_VERSION = '26.12.06';
+declare const __APP_SEMVER__: string;
+declare const __APP_BUILD_DATE__: string;
+declare const __APP_BUILD_CODE__: string;
+
+export const APP_SEMVER = typeof __APP_SEMVER__ !== 'undefined' ? __APP_SEMVER__ : '2.1.0';
+export const APP_BUILD_DATE = typeof __APP_BUILD_DATE__ !== 'undefined' ? __APP_BUILD_DATE__ : '2026.12.14';
+export const APP_BUILD_CODE = typeof __APP_BUILD_CODE__ !== 'undefined' ? __APP_BUILD_CODE__ : '0000';
+export const APP_VERSION = `${APP_SEMVER}+${APP_BUILD_DATE}`;
 
 const defaultState: StoryboardState = {
   projectName: 'Project Name',

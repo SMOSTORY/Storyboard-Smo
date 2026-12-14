@@ -3,6 +3,10 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
+import mammoth from 'mammoth';
+import JSZip from 'jszip';
+import WordExtractor from 'word-extractor';
+import { extractText as extractPdfText } from 'unpdf';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -195,13 +199,187 @@ async function generateWithRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promi
   throw lastError;
 }
 
+function stripRtf(rtf: string): string {
+  return rtf
+    .replace(/\\par[d]?/g, '\n')
+    .replace(/\\tab/g, '\t')
+    .replace(/\\'([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\{\\\*[^{}]*\}/g, '')
+    .replace(/\\[a-zA-Z]+-?\d*\s?/g, '')
+    .replace(/[{}]/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+async function extractPdfBufferText(buffer: Buffer): Promise<string> {
+  try {
+    const result = await extractPdfText(new Uint8Array(buffer), { mergePages: true });
+    const rawText = result.text as string | string[] | undefined;
+    const text = typeof rawText === 'string' ? rawText.trim() : Array.isArray(rawText) ? rawText.join('\n\n').trim() : '';
+    if (text.length >= 15) {
+      return text;
+    }
+  } catch (err) {
+    console.warn('[extractPdfBufferText] unpdf fallback:', err);
+  }
+
+  // Fallback for scanned PDFs or unusual PDF encodings using Gemini multimodal PDF reading
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+    const response = await generateWithRetry(() =>
+      ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: [
+          {
+            inlineData: {
+              mimeType: 'application/pdf',
+              data: buffer.toString('base64'),
+            },
+          },
+          'Extract and transcribe all readable script text from this PDF document verbatim, preserving headings, scene numbers, speaker names, and visual/audio cues. Output only the plain script text without commentary or markdown fences.',
+        ],
+      })
+    );
+    const extracted = response.text?.trim() || '';
+    if (extracted) return extracted;
+  }
+
+  return '';
+}
+
+async function extractPagesBufferText(buffer: Buffer): Promise<string> {
+  const zip = await JSZip.loadAsync(buffer);
+  const files = Object.keys(zip.files);
+
+  // 1. Modern Apple Pages files include a QuickLook PDF preview with full selectable text
+  const previewPdfKey = files.find(
+    (name) => !zip.files[name].dir && /(^|\/)(quicklook\/)?preview\.pdf$/i.test(name)
+  ) || files.find((name) => !zip.files[name].dir && name.toLowerCase().endsWith('.pdf'));
+
+  if (previewPdfKey) {
+    const pdfBuf = await zip.files[previewPdfKey].async('nodebuffer');
+    const pdfText = await extractPdfBufferText(pdfBuf);
+    if (pdfText.trim()) {
+      return pdfText.trim();
+    }
+  }
+
+  // 2. Older Apple Pages '09 XML format
+  const xmlKey = files.find((name) => !zip.files[name].dir && name.toLowerCase().endsWith('index.xml'));
+  if (xmlKey) {
+    const xml = await zip.files[xmlKey].async('string');
+    const cleaned = xml
+      .replace(/<\/sf:p>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+\n/g, '\n')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+    if (cleaned.length >= 10) {
+      return cleaned;
+    }
+  }
+
+  // 3. Fallback: try preview images via Gemini if a Pages file was saved without Preview.pdf
+  const previewImgKey = files.find(
+    (name) => !zip.files[name].dir && /preview\.(jpg|jpeg|png)$/i.test(name)
+  );
+  if (previewImgKey) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (apiKey && apiKey !== 'MY_GEMINI_API_KEY') {
+      const imgBuf = await zip.files[previewImgKey].async('nodebuffer');
+      const mimeType = previewImgKey.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+      const response = await generateWithRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: [
+            { inlineData: { mimeType, data: imgBuf.toString('base64') } },
+            'Transcribe all readable script text from this document preview verbatim. Output only the plain text.',
+          ],
+        })
+      );
+      if (response.text?.trim()) return response.text.trim();
+    }
+  }
+
+  throw new Error(
+    'This Apple Pages file was saved without an embedded text preview. In Apple Pages, choose File → Export To → PDF or Word (.docx) and drop it here.'
+  );
+}
+
 async function startServer() {
   const app = express();
 
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '20mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  app.post('/api/script/extract', async (req, res) => {
+    try {
+      const { fileName, base64Data } = req.body ?? {};
+      if (typeof fileName !== 'string' || typeof base64Data !== 'string' || !base64Data) {
+        return res.status(400).json({ error: 'Missing document file data.' });
+      }
+
+      const buffer = Buffer.from(base64Data, 'base64');
+      if (buffer.length > 15 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Document is too large (max 15 MB).' });
+      }
+
+      const ext = path.extname(fileName).toLowerCase();
+      let extractedText = '';
+
+      if (ext === '.pdf') {
+        extractedText = await extractPdfBufferText(buffer);
+      } else if (ext === '.docx') {
+        const result = await mammoth.extractRawText({ buffer });
+        extractedText = (result.value || '').trim();
+      } else if (ext === '.doc') {
+        const extractor = new WordExtractor();
+        const doc = await extractor.extract(buffer);
+        extractedText = (doc.getBody() || '').trim();
+      } else if (ext === '.pages') {
+        extractedText = await extractPagesBufferText(buffer);
+      } else if (ext === '.rtf') {
+        extractedText = stripRtf(buffer.toString('utf8'));
+      } else if (ext === '.txt' || ext === '.md' || ext === '.fountain') {
+        extractedText = buffer.toString('utf8').trim();
+      } else {
+        return res.status(400).json({
+          error: `Unsupported script document type (${ext || 'unknown'}). Use PDF, Word (.docx/.doc), Apple Pages (.pages), or text.`,
+        });
+      }
+
+      const normalized = extractedText
+        .replace(/\r\n/g, '\n')
+        .replace(/\n{4,}/g, '\n\n\n')
+        .trim();
+
+      if (!normalized) {
+        return res.status(422).json({
+          error: 'Could not find readable text inside this document. Try exporting it as PDF or Word (.docx).',
+        });
+      }
+
+      return res.json({
+        text: normalized,
+        fileName,
+      });
+    } catch (error: any) {
+      console.error('[api/script/extract] Error:', error);
+      return res.status(422).json({
+        error: error?.message || 'Could not read this document. Try saving it as .pdf or .docx and dropping it again.',
+      });
+    }
   });
 
   app.post('/api/shotlist/generate', async (req, res) => {

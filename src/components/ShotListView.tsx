@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sparkles,
   Upload,
@@ -44,6 +44,10 @@ import {
   TIME_OF_DAY_META,
 } from '../lib/shotListExport';
 import { BacklitToggleSwitch, ChromePaperClip, TactileSelect } from './TactileControls';
+import {
+  extractTextFromScriptFile,
+  SCRIPT_DOCUMENT_ACCEPT,
+} from '../lib/scriptDocumentImport';
 
 const SAMPLE_DOCUMENTARY_SCRIPT = `Working Title: First Light on the Coast
 Format: Short Documentary (Speaker: Jonas — On Camera & Voiceover)
@@ -143,6 +147,7 @@ export function ShotListView() {
   const [editingShotId, setEditingShotId] = useState<string | null>(null);
   const [isGearDrawerOpen, setIsGearDrawerOpen] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [isExtractingFile, setIsExtractingFile] = useState(false);
 
   const scriptFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -153,19 +158,35 @@ export function ShotListView() {
     }, 3200);
   };
 
-  const handleScriptFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const content = String(ev.target?.result || '');
-      if (content.trim()) {
-        setShotListScript(content);
-        setErrorMessage(null);
+  useEffect(() => {
+    const handleGlobalScriptImported = (e: Event) => {
+      const custom = e as CustomEvent<{ fileName?: string }>;
+      setIsScriptDeckOpen(true);
+      setErrorMessage(null);
+      if (custom.detail?.fileName) {
+        showNotice(`Loaded script from "${custom.detail.fileName}". Ready to generate shot list.`);
       }
     };
-    reader.readAsText(file);
+    window.addEventListener('smostory:script-imported', handleGlobalScriptImported);
+    return () => window.removeEventListener('smostory:script-imported', handleGlobalScriptImported);
+  }, []);
+
+  const handleScriptFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     e.target.value = '';
+    if (!file) return;
+
+    setIsExtractingFile(true);
+    setErrorMessage(null);
+    try {
+      const content = await extractTextFromScriptFile(file);
+      setShotListScript(content);
+      showNotice(`Loaded script from "${file.name}".`);
+    } catch (err: any) {
+      setErrorMessage(err?.message || `Could not read "${file.name}".`);
+    } finally {
+      setIsExtractingFile(false);
+    }
   };
 
   const handleGenerate = async () => {
@@ -385,15 +406,17 @@ export function ShotListView() {
                   <button
                     type="button"
                     onClick={() => scriptFileInputRef.current?.click()}
-                    className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    disabled={isExtractingFile}
+                    className="tactile-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    title="Import script from Word (.docx/.doc), Apple Pages (.pages), PDF, or text"
                   >
-                    <Upload size={14} />
-                    <span>Upload .txt</span>
+                    <Upload size={14} className={isExtractingFile ? 'animate-pulse' : ''} />
+                    <span>{isExtractingFile ? 'Reading...' : 'Import Script'}</span>
                   </button>
                   <input
                     ref={scriptFileInputRef}
                     type="file"
-                    accept=".txt,.md,.fountain,text/plain,text/markdown"
+                    accept={SCRIPT_DOCUMENT_ACCEPT}
                     className="hidden"
                     onChange={handleScriptFileUpload}
                   />
@@ -417,7 +440,7 @@ export function ShotListView() {
                   value={shotList.script}
                   onChange={(e) => setShotListScript(e.target.value)}
                   onKeyDown={(e) => e.stopPropagation()}
-                  placeholder="Paste your documentary script, scene notes, or voiceover draft here...&#10;&#10;Tip: Mention routines, meals, lighting, or locations (e.g. breakfast at the kitchen table, midday market run, sunset over the ridge, dinner with neighbors) to infer optimal shooting windows."
+                  placeholder="Paste your documentary script here, or drag & drop a Word (.docx/.doc), Apple Pages (.pages), or PDF file anywhere on the app...&#10;&#10;Tip: Mention routines, meals, lighting, or locations (e.g. breakfast at the kitchen table, midday market run, sunset over the ridge, dinner with neighbors) to infer optimal shooting windows."
                   className="tactile-lined-paper w-full rounded-xl px-4 py-3 text-sm text-[#111318] dark:text-[#EEF1F6] placeholder:text-[#8A93A5] dark:placeholder:text-[#5B6475] focus:outline-none resize-y font-sans custom-scrollbar border border-[#E2E7EF] dark:border-[#242934]"
                 />
               </div>
@@ -433,7 +456,7 @@ export function ShotListView() {
                 <div className="text-xs font-mono tabular-nums text-[#64748B] dark:text-[#848E9F]">
                   {shotList.script.trim()
                     ? `${shotList.script.trim().split(/\s+/).length} words · ${shotList.script.length.toLocaleString()} chars`
-                    : 'Supports German, English, and any other script language'}
+                    : 'Supports PDF, Word (.docx/.doc), Apple Pages (.pages) & drag-and-drop anywhere'}
                 </div>
 
                 <div className="flex items-center gap-2.5">
@@ -1128,7 +1151,7 @@ function ShotInlineEditor({
             type="text"
             value={draft.scene}
             onChange={(e) => setDraft({ ...draft, scene: e.target.value })}
-            className="tactile-input px-2.5 py-1.5 rounded-xl text-xs"
+            className="tactile-input h-9 px-3 rounded-xl text-xs"
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -1137,22 +1160,21 @@ function ShotInlineEditor({
             type="text"
             value={draft.location}
             onChange={(e) => setDraft({ ...draft, location: e.target.value })}
-            className="tactile-input px-2.5 py-1.5 rounded-xl text-xs"
+            className="tactile-input h-9 px-3 rounded-xl text-xs"
           />
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-semibold text-[#5B6270] dark:text-[#949CA9]">Time of Day</label>
-          <select
+          <TactileSelect<TimeOfDay>
             value={draft.timeOfDay}
-            onChange={(e) => setDraft({ ...draft, timeOfDay: e.target.value as TimeOfDay })}
-            className="tactile-input px-2.5 py-1.5 rounded-xl text-xs"
-          >
-            {TIME_ORDER.map((t) => (
-              <option key={t} value={t}>
-                {TIME_OF_DAY_META[t].label}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setDraft({ ...draft, timeOfDay: val })}
+            ariaLabel="Time of Day"
+            fullWidth
+            options={TIME_ORDER.map((t) => ({
+              value: t,
+              label: TIME_OF_DAY_META[t].label,
+            }))}
+          />
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-semibold text-[#5B6270] dark:text-[#949CA9]">Time Cue</label>
@@ -1161,7 +1183,7 @@ function ShotInlineEditor({
             value={draft.timeOfDayReason}
             onChange={(e) => setDraft({ ...draft, timeOfDayReason: e.target.value })}
             placeholder="e.g. Mentions breakfast"
-            className="tactile-input px-2.5 py-1.5 rounded-xl text-xs"
+            className="tactile-input h-9 px-3 rounded-xl text-xs"
           />
         </div>
       </div>
@@ -1172,38 +1194,36 @@ function ShotInlineEditor({
           rows={2}
           value={draft.description}
           onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-          className="tactile-input px-2.5 py-1.5 rounded-xl text-xs resize-y"
+          className="tactile-input px-3 py-2 rounded-xl text-xs resize-y"
         />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-semibold text-[#5B6270] dark:text-[#949CA9]">Footage</label>
-          <select
+          <TactileSelect<FootageType>
             value={draft.footageType}
-            onChange={(e) => setDraft({ ...draft, footageType: e.target.value as FootageType })}
-            className="tactile-input px-2 py-1.5 rounded-xl text-xs"
-          >
-            {FOOTAGE_TYPES.map((ft) => (
-              <option key={ft} value={ft}>
-                {FOOTAGE_TYPE_LABELS[ft]}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setDraft({ ...draft, footageType: val })}
+            ariaLabel="Footage type"
+            fullWidth
+            options={FOOTAGE_TYPES.map((ft) => ({
+              value: ft,
+              label: FOOTAGE_TYPE_LABELS[ft],
+            }))}
+          />
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-semibold text-[#5B6270] dark:text-[#949CA9]">Shot Size</label>
-          <select
+          <TactileSelect<ShotType>
             value={draft.shotSize}
-            onChange={(e) => setDraft({ ...draft, shotSize: e.target.value as ShotType })}
-            className="tactile-input px-2 py-1.5 rounded-xl text-xs"
-          >
-            {SHOT_SIZES.map((sz) => (
-              <option key={sz} value={sz}>
-                {sz}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setDraft({ ...draft, shotSize: val })}
+            ariaLabel="Shot size"
+            fullWidth
+            options={SHOT_SIZES.map((sz) => ({
+              value: sz,
+              label: sz,
+            }))}
+          />
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-semibold text-[#5B6270] dark:text-[#949CA9]">Lens</label>
@@ -1211,7 +1231,7 @@ function ShotInlineEditor({
             type="text"
             value={draft.focalLength}
             onChange={(e) => setDraft({ ...draft, focalLength: e.target.value })}
-            className="tactile-input px-2 py-1.5 rounded-xl text-xs"
+            className="tactile-input h-9 px-2.5 rounded-xl text-xs"
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -1220,22 +1240,21 @@ function ShotInlineEditor({
             type="text"
             value={draft.cameraMovement}
             onChange={(e) => setDraft({ ...draft, cameraMovement: e.target.value })}
-            className="tactile-input px-2 py-1.5 rounded-xl text-xs"
+            className="tactile-input h-9 px-2.5 rounded-xl text-xs"
           />
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-semibold text-[#5B6270] dark:text-[#949CA9]">Priority</label>
-          <select
+          <TactileSelect<ShotPriority>
             value={draft.priority}
-            onChange={(e) => setDraft({ ...draft, priority: e.target.value as ShotPriority })}
-            className="tactile-input px-2 py-1.5 rounded-xl text-xs"
-          >
-            {PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setDraft({ ...draft, priority: val })}
+            ariaLabel="Shot priority"
+            fullWidth
+            options={PRIORITIES.map((p) => ({
+              value: p,
+              label: PRIORITY_LABELS[p],
+            }))}
+          />
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[11px] font-semibold text-[#5B6270] dark:text-[#949CA9]">Est. Min</label>
@@ -1245,7 +1264,7 @@ function ShotInlineEditor({
             max={240}
             value={draft.estimatedMinutes}
             onChange={(e) => setDraft({ ...draft, estimatedMinutes: Math.max(1, Number(e.target.value) || 5) })}
-            className="tactile-input px-2 py-1.5 rounded-xl text-xs font-mono tabular-nums"
+            className="tactile-input h-9 px-2.5 rounded-xl text-xs font-mono tabular-nums"
           />
         </div>
       </div>
@@ -1257,7 +1276,7 @@ function ShotInlineEditor({
             type="text"
             value={draft.audioNotes}
             onChange={(e) => setDraft({ ...draft, audioNotes: e.target.value })}
-            className="tactile-input px-2.5 py-1.5 rounded-xl text-xs"
+            className="tactile-input h-9 px-3 rounded-xl text-xs"
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -1266,7 +1285,7 @@ function ShotInlineEditor({
             type="text"
             value={draft.lightingNotes}
             onChange={(e) => setDraft({ ...draft, lightingNotes: e.target.value })}
-            className="tactile-input px-2.5 py-1.5 rounded-xl text-xs"
+            className="tactile-input h-9 px-3 rounded-xl text-xs"
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -1275,7 +1294,7 @@ function ShotInlineEditor({
             type="text"
             value={draft.equipmentText}
             onChange={(e) => setDraft({ ...draft, equipmentText: e.target.value })}
-            className="tactile-input px-2.5 py-1.5 rounded-xl text-xs"
+            className="tactile-input h-9 px-3 rounded-xl text-xs"
           />
         </div>
       </div>

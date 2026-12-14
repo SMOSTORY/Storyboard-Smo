@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 interface BacklitToggleSwitchProps {
   checked: boolean;
@@ -149,6 +150,9 @@ interface TactileSelectProps<T extends string = string> {
   onChange: (value: T) => void;
   options: TactileSelectOption<T>[];
   ariaLabel: string;
+  size?: 'sm' | 'md';
+  fullWidth?: boolean;
+  align?: 'left' | 'right';
   className?: string;
 }
 
@@ -161,47 +165,119 @@ export function TactileSelect<T extends string = string>({
   onChange,
   options,
   ariaLabel,
+  size = 'md',
+  fullWidth = false,
+  align = 'right',
   className = '',
 }: TactileSelectProps<T>) {
   const [open, setOpen] = React.useState(false);
+  const [menuStyle, setMenuStyle] = React.useState<React.CSSProperties>({});
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+
+  const updatePosition = React.useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const margin = 8;
+    const gap = 6;
+    const spaceBelow = window.innerHeight - rect.bottom - margin;
+    const spaceAbove = rect.top - margin;
+    const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(120, Math.min(240, (openUpward ? spaceAbove : spaceBelow) - gap));
+
+    const minWidth = fullWidth ? rect.width : Math.max(rect.width, 176);
+    const style: React.CSSProperties = {
+      position: 'fixed',
+      zIndex: 260,
+      maxHeight,
+      minWidth,
+      ...(fullWidth ? { width: rect.width, left: rect.left } : {}),
+    };
+
+    if (!fullWidth) {
+      if (align === 'left') {
+        style.left = Math.max(margin, Math.min(rect.left, window.innerWidth - minWidth - margin));
+      } else {
+        style.right = Math.max(margin, window.innerWidth - rect.right);
+      }
+    }
+
+    if (openUpward) {
+      style.bottom = window.innerHeight - rect.top + gap;
+    } else {
+      style.top = rect.bottom + gap;
+    }
+
+    setMenuStyle(style);
+  }, [align, fullWidth]);
+
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    updatePosition();
+  }, [open, updatePosition]);
 
   React.useEffect(() => {
     if (!open) return;
     const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const handleReposition = () => updatePosition();
+
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
     };
-  }, [open]);
+  }, [open, updatePosition]);
 
   const selected = options.find((opt) => opt.value === value) || options[0];
 
+  const triggerSizeClass =
+    size === 'sm'
+      ? 'h-7 px-2.5 rounded-lg text-[11px] gap-1.5'
+      : 'h-9 px-3.5 rounded-xl text-xs gap-2.5';
+
   return (
-    <div ref={containerRef} className={`relative inline-block ${className}`}>
+    <div
+      ref={containerRef}
+      onKeyDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={`relative ${fullWidth ? 'block w-full' : 'inline-block'} ${className}`}
+    >
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => setOpen((v) => !v)}
-        className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-between gap-2.5 cursor-pointer whitespace-nowrap min-w-[128px] transition-all ${
+        className={`${triggerSizeClass} ${
+          fullWidth ? 'w-full' : 'min-w-[128px]'
+        } font-semibold inline-flex items-center justify-between cursor-pointer whitespace-nowrap transition-all ${
           open ? 'tactile-segment-active' : 'tactile-btn'
         }`}
       >
-        <span>{selected?.label}</span>
+        <span className="truncate">{selected?.label}</span>
         <svg
-          width="13"
-          height="13"
+          width={size === 'sm' ? '11' : '13'}
+          height={size === 'sm' ? '11' : '13'}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -216,51 +292,60 @@ export function TactileSelect<T extends string = string>({
         </svg>
       </button>
 
-      {open && (
-        <div
-          role="listbox"
-          aria-label={ariaLabel}
-          className="tactile-panel absolute right-0 mt-2 min-w-[176px] rounded-2xl p-1.5 z-[85] animate-in fade-in zoom-in-95 duration-150"
-        >
-          {options.map((opt) => {
-            const active = opt.value === value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="option"
-                aria-selected={active}
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-slate-900/[0.06] dark:bg-white/[0.08] text-[#111318] dark:text-[#F3F5F9]'
-                    : 'text-[#475569] dark:text-[#949CA9] hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] hover:text-[#111318] dark:hover:text-[#F3F5F9]'
-                }`}
-              >
-                <span>{opt.label}</span>
-                {active && (
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="text-[#F45E14] dark:text-[#FF7B29] shrink-0"
-                  >
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            aria-label={ariaLabel}
+            style={menuStyle}
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="tactile-panel rounded-2xl p-1.5 overflow-y-auto custom-scrollbar animate-in fade-in zoom-in-95 duration-150"
+          >
+            {options.map((opt) => {
+              const active = opt.value === value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full text-left ${
+                    size === 'sm' ? 'px-2.5 py-1.5 text-[11px] rounded-lg' : 'px-3 py-2 text-xs rounded-xl'
+                  } font-semibold flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-slate-900/[0.06] dark:bg-white/[0.08] text-[#111318] dark:text-[#F3F5F9]'
+                      : 'text-[#475569] dark:text-[#949CA9] hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] hover:text-[#111318] dark:hover:text-[#F3F5F9]'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {active && (
+                    <svg
+                      width={size === 'sm' ? '11' : '13'}
+                      height={size === 'sm' ? '11' : '13'}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-[#F45E14] dark:text-[#FF7B29] shrink-0"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  )}
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

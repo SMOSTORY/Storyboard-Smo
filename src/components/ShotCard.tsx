@@ -5,6 +5,7 @@ import { GripVertical, Trash2, Plus, ChevronRight } from 'lucide-react';
 import { Shot, ShotType } from '../types';
 import { useStore } from '../store';
 import { RichTextEditor } from './RichTextEditor';
+import { TactileSelect } from './TactileControls';
 import { cn } from '../lib/utils';
 
 interface ShotCardProps {
@@ -267,25 +268,22 @@ export function ShotCard({ shot, index }: ShotCardProps) {
           <div className="flex flex-col gap-2.5 flex-1 overflow-y-auto pr-1 pb-2 custom-scrollbar">
             <div className="flex flex-col">
               <label className="text-[10px] text-[#5B6270] dark:text-[#949CA9] font-semibold mb-1">Shot Type</label>
-              <select
+              <TactileSelect<ShotType>
                 value={shot.metadata.shotType}
-                onChange={(e) => {
+                onChange={(val) => {
                   updateShot(shot.id, {
-                    metadata: { ...shot.metadata, shotType: e.target.value as ShotType },
+                    metadata: { ...shot.metadata, shotType: val },
                   });
                   saveHistory();
                 }}
-                onKeyDown={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-                className="tactile-input rounded-lg px-2 py-1 w-full text-[11px]"
-              >
-                <option value="">- Select -</option>
-                {SHOT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Shot Type"
+                size="sm"
+                fullWidth
+                options={[
+                  { value: '', label: '— Select —' },
+                  ...SHOT_TYPES.map((t) => ({ value: t, label: t })),
+                ]}
+              />
             </div>
             <div className="flex flex-col">
               <label className="text-[10px] text-[#5B6270] dark:text-[#949CA9] font-semibold mb-1">Focal Length</label>
