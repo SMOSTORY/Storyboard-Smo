@@ -75,9 +75,6 @@ export function Toolbar() {
   const [isFileMenuOpen, setIsFileMenuOpen] = useState(false);
   const [previewStartIndex, setPreviewStartIndex] = useState(0);
   const [isShortcutModalOpen, setIsShortcutModalOpen] = useState(false);
-  const [showOnboardingTooltip, setShowOnboardingTooltip] = useState(() => {
-    return localStorage.getItem('smostory_onboarding_dismissed') !== 'true';
-  });
   const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
   );
@@ -90,11 +87,6 @@ export function Toolbar() {
   }, []);
 
   const isDarkActive = state.theme === 'dark' || (state.theme === 'system' && systemPrefersDark);
-
-  const dismissOnboarding = () => {
-    localStorage.setItem('smostory_onboarding_dismissed', 'true');
-    setShowOnboardingTooltip(false);
-  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scriptFileInputRef = useRef<HTMLInputElement>(null);
@@ -123,7 +115,35 @@ export function Toolbar() {
     }
   }, [isUpdatingApp, showToast]);
 
+  const openPreviewAtIndex = useCallback((targetIndex: number) => {
+    const currentShots = useStore.getState().shots;
+    if (currentShots.length === 0) return;
+    const clampedIndex = Math.max(0, Math.min(targetIndex, currentShots.length - 1));
+    setPreviewStartIndex(clampedIndex);
+    setIsPreviewOpen(true);
+  }, []);
+
+  useEffect(() => {
+    const handleOpenPreviewEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ index?: number }>).detail;
+      if (typeof detail?.index === 'number') {
+        openPreviewAtIndex(detail.index);
+      }
+    };
+    window.addEventListener('smostory:open-preview', handleOpenPreviewEvent);
+    return () => window.removeEventListener('smostory:open-preview', handleOpenPreviewEvent);
+  }, [openPreviewAtIndex]);
+
   const handlePreviewClick = useCallback(() => {
+    const activeCard = document.activeElement?.closest('[data-shot-index]') as HTMLElement | null;
+    if (activeCard) {
+      const activeIndex = Number(activeCard.dataset.shotIndex);
+      if (!Number.isNaN(activeIndex)) {
+        openPreviewAtIndex(activeIndex);
+        return;
+      }
+    }
+
     const pages = document.querySelectorAll('.board-page');
     let visiblePageIndex = 0;
 
@@ -138,10 +158,8 @@ export function Toolbar() {
       }
     }
 
-    const currentShots = useStore.getState().shots;
-    setPreviewStartIndex(Math.min(visiblePageIndex * 8, Math.max(0, currentShots.length - 1)));
-    setIsPreviewOpen(true);
-  }, []);
+    openPreviewAtIndex(visiblePageIndex * 8);
+  }, [openPreviewAtIndex]);
 
   const handleExportJson = useCallback(() => {
     const current = useStore.getState();
@@ -644,20 +662,6 @@ export function Toolbar() {
             >
               <Menu size={17} />
             </button>
-            {showOnboardingTooltip && (
-              <div className="tactile-panel absolute top-[calc(100%+14px)] right-0 w-[280px] rounded-2xl p-5 z-[95] animate-in fade-in zoom-in-95 duration-200">
-                <h3 className="text-[#111318] dark:text-[#F3F5F9] font-bold mb-2 text-[15px]">Studio Menu</h3>
-                <p className="text-[#5B6270] dark:text-[#949CA9] text-[13px] leading-relaxed mb-4">
-                  Switch between Shot List and Storyboard views, adjust themes &amp; typography, or check shortcuts.
-                </p>
-                <button
-                  onClick={dismissOnboarding}
-                  className="tactile-btn-primary w-full py-2 font-semibold text-xs rounded-xl cursor-pointer"
-                >
-                  Got it
-                </button>
-              </div>
-            )}
           </div>
         </div>
       </header>

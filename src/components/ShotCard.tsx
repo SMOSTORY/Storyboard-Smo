@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Trash2, Plus, ChevronRight } from 'lucide-react';
+import { GripVertical, Trash2, Plus, ChevronRight, Play } from 'lucide-react';
 import { Shot, ShotType } from '../types';
 import { useStore } from '../store';
 import { RichTextEditor } from './RichTextEditor';
@@ -103,6 +103,7 @@ export function ShotCard({ shot, index }: ShotCardProps) {
     <div
       ref={setNodeRef}
       style={style}
+      data-shot-index={index}
       className={cn('relative group/card', isDragging && 'opacity-50 z-10')}
     >
       <div
@@ -157,9 +158,24 @@ export function ShotCard({ shot, index }: ShotCardProps) {
           )}
 
           <div className="flex justify-between items-center mb-1.5 gap-1">
-            <span className="text-[10px] font-mono font-semibold tabular-nums text-[#64748B] dark:text-[#8E96A6] shrink-0">
-              SHOT {String(index + 1).padStart(2, '0')}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[10px] font-mono font-semibold tabular-nums text-[#64748B] dark:text-[#8E96A6]">
+                SHOT {String(index + 1).padStart(2, '0')}
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.dispatchEvent(new CustomEvent('smostory:open-preview', { detail: { index } }));
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                className="tactile-btn p-1 rounded-md text-[#5B6270] hover:text-[#F45E14] dark:text-[#949CA9] dark:hover:text-[#FF7B29] opacity-80 sm:opacity-0 sm:group-hover/card:opacity-100 focus:opacity-100 transition-opacity hide-in-export cursor-pointer flex items-center justify-center"
+                title={`Preview from Shot ${String(index + 1).padStart(2, '0')}`}
+                aria-label={`Preview from Shot ${String(index + 1).padStart(2, '0')}`}
+              >
+                <Play size={10} className="fill-current" />
+              </button>
+            </div>
             <input
               type="text"
               placeholder="Scene label"

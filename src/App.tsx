@@ -46,15 +46,50 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    const syncStandaloneHeight = () => {
+      const root = document.documentElement;
+      const isIOSStandalone =
+        (window.navigator as { standalone?: boolean }).standalone === true &&
+        /iphone|ipod/i.test(window.navigator.userAgent);
+
+      if (!isIOSStandalone) {
+        root.style.removeProperty('--standalone-app-height');
+        return;
+      }
+
+      const header = document.querySelector('header');
+      const headerPadTop = header ? parseFloat(getComputedStyle(header).paddingTop) || 0 : 0;
+      const safeTop = Math.max(0, headerPadTop - 12);
+      const isPortrait = window.matchMedia('(orientation: portrait)').matches;
+      const fullScreenHeight = isPortrait
+        ? Math.max(window.screen.height, window.screen.width)
+        : Math.min(window.screen.height, window.screen.width);
+
+      // In iOS standalone cover mode (safeTop > 0), WebKit sometimes caps 100vh/innerHeight
+      // short by safeTop, leaving an empty chin below the footer. Expand to fullScreenHeight.
+      if (safeTop > 0 && fullScreenHeight > 0 && window.innerHeight < fullScreenHeight) {
+        root.style.setProperty('--standalone-app-height', `${fullScreenHeight}px`);
+      } else {
+        root.style.removeProperty('--standalone-app-height');
+      }
+    };
+
     const resetWindowScroll = () => {
       if (window.scrollY !== 0 || window.scrollX !== 0) {
         window.scrollTo(0, 0);
       }
+      syncStandaloneHeight();
     };
+
+    syncStandaloneHeight();
+    const rafId = window.requestAnimationFrame(syncStandaloneHeight);
+    window.addEventListener('resize', syncStandaloneHeight);
     window.addEventListener('focusout', resetWindowScroll);
     window.addEventListener('orientationchange', resetWindowScroll);
     window.addEventListener('pageshow', resetWindowScroll);
     return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', syncStandaloneHeight);
       window.removeEventListener('focusout', resetWindowScroll);
       window.removeEventListener('orientationchange', resetWindowScroll);
       window.removeEventListener('pageshow', resetWindowScroll);
@@ -85,7 +120,7 @@ export default function App() {
   }, [shotList?.shots]);
 
   return (
-    <div className="fixed inset-0 font-sans text-text-primary h-full w-full tactile-desk selection:bg-[#F96815]/20 flex flex-col overflow-hidden">
+    <div className="app-shell font-sans text-text-primary tactile-desk selection:bg-[#F96815]/20 flex flex-col overflow-hidden">
       <Toolbar />
 
       {currentView === 'shotlist' && <ShotListView />}
