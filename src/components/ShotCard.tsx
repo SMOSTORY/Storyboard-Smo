@@ -115,11 +115,16 @@ export function ShotCard({ shot, index }: ShotCardProps) {
       >
         {/* FRONT SIDE */}
         <div
+          aria-hidden={isMetadataExpanded}
           className={cn(
-            'bg-[#F8FAFC] dark:bg-[#14171E] border border-[#DCE2EC] dark:border-[#282E3A] shadow-[inset_0_1px_0_rgba(255,255,255,0.95)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] rounded-xl p-2 flex flex-col w-full h-full',
-            isMetadataExpanded && 'pointer-events-none'
+            'bg-[#F8FAFC] dark:bg-[#14171E] border border-[#DCE2EC] dark:border-[#282E3A] shadow-[inset_0_1px_0_rgba(255,255,255,0.95)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] rounded-xl p-2 flex flex-col w-full h-full transition-[opacity,visibility] duration-150 delay-150',
+            isMetadataExpanded ? 'opacity-0 invisible pointer-events-none' : 'opacity-100 visible'
           )}
-          style={{ backfaceVisibility: 'hidden' }}
+          style={{
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transform: 'rotateY(0deg)',
+          }}
         >
           {/* Hover Controls */}
           {!isMetadataExpanded && (
@@ -254,7 +259,12 @@ export function ShotCard({ shot, index }: ShotCardProps) {
 
           {/* Metadata Toggle */}
           <button
-            onClick={() => setIsMetadataExpanded(true)}
+            onClick={() => {
+              if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+              }
+              setIsMetadataExpanded(true);
+            }}
             className="flex items-center justify-center gap-1 text-[9px] text-[#64748B] hover:text-[#111318] dark:text-[#848E9F] dark:hover:text-[#F3F5F9] py-1 mt-auto font-semibold hide-in-export opacity-0 group-hover/card:opacity-100 transition-opacity cursor-pointer"
           >
             <span>Shot Details</span>
@@ -264,11 +274,16 @@ export function ShotCard({ shot, index }: ShotCardProps) {
 
         {/* BACK SIDE */}
         <div
+          aria-hidden={!isMetadataExpanded}
           className={cn(
-            'tactile-panel absolute inset-0 rounded-xl p-3 flex flex-col hide-in-export',
-            !isMetadataExpanded && 'pointer-events-none'
+            'tactile-panel absolute inset-0 rounded-xl p-3 flex flex-col hide-in-export transition-[opacity,visibility] duration-150 delay-150',
+            isMetadataExpanded ? 'opacity-100 visible z-10' : 'opacity-0 invisible pointer-events-none'
           )}
-          style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+          style={{
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transform: 'rotateY(180deg) translateZ(1px)',
+          }}
         >
           <div className="flex justify-between items-center mb-2.5 pb-1.5 border-b border-[#E2E7EF] dark:border-[#262B35]">
             <span className="text-[10px] font-mono font-semibold tabular-nums text-[#64748B] dark:text-[#8E96A6]">
